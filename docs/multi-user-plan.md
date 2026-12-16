@@ -131,7 +131,7 @@ Pasting an image URL works for the owner but is too fiddly for family. Agreed di
 
 ## Names
 
-- **Site name:** still to be chosen (ideas so far: Bookplate, Ex Libris, Commonplace, Marginalia, The Reading Room, Folio, Dog-ear). Keep it in one constant; "The Weeselry" stays as the placeholder. Used only where no one is logged in or for the whole site: browser tab, login and sign-up pages, share images.
+- **Site name: LibriDen** ("libri" = books + a reading den; written with a capital D so it isn't read as "lib-riden"). Domains: **libri-den.com** as the main address, **libriden.com** redirecting to it. Lives in one constant (`SITE_NAME` in `app/shared/AuthShell.tsx` for now). Used where no one is logged in or for the whole site: browser tab, login and sign-up pages, share images. The owner's own library keeps the name "The Weeselry".
 - **Per-user library name and awards name:** each account names its own library (owner: "The Weeselry") and its awards (owner: "Weesels"). Stored in `app_settings`, so they become per-user in chunk 2a. New accounts default to something plain ("<Name>'s Library", "Book Awards") and can rename in settings. Viewing someone's shared sections shows their names.
 - About 25 hard-coded spots (nav, home header, /weesels pages, ceremony, share-image routes, wrapped/recap text) move to one helper that returns these names. Done in chunk 3, or earlier while still single-user since it changes nothing visible.
 - Rename the `/weesels` route to `/awards`, redirecting the old URLs.
