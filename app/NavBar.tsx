@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { fraunces } from "./shared/fonts";
 import { ThemeToggle } from "./shared/ThemeToggle";
 
@@ -17,35 +18,97 @@ const LINKS = [
   { href: "/stories", label: "Stories" },
 ];
 
+function isActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export function NavBar() {
   const pathname = usePathname();
+  // The menu remembers which page it was opened on rather than a plain
+  // boolean, so navigating anywhere closes it without a setState-in-effect.
+  const [openOn, setOpenOn] = useState<string | null>(null);
+  const menuOpen = openOn === pathname;
+  const navRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpenOn(null);
+    }
+    function onPointerDown(e: PointerEvent) {
+      if (!navRef.current?.contains(e.target as Node)) setOpenOn(null);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [menuOpen]);
 
   if (pathname === "/unlock") return null;
 
   return (
-    <nav className="border-b border-gold bg-surface-2 px-4 py-3 backdrop-blur-sm transition-colors duration-300 sm:px-8">
+    <nav
+      ref={navRef}
+      className="relative z-40 border-b border-gold bg-surface-2 px-4 py-3 backdrop-blur-sm transition-colors duration-300 sm:px-8"
+    >
       <div className="mx-auto flex max-w-6xl items-center gap-4">
         <Link href="/" className={`${fraunces.className} mr-2 text-lg font-semibold text-ink-warm no-underline hover:no-underline`}>
           The Weeselry
         </Link>
-        {LINKS.map((link) => {
-          const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
-          return (
+        {/* Nine links plus the title need ~975px on one row, so below lg
+            they collapse into the hamburger menu instead of overflowing. */}
+        <div className="hidden items-center gap-4 lg:flex">
+          {LINKS.map((link) => (
             <Link
               key={link.href}
               href={link.href}
               className={`rounded-full px-3 py-1 text-sm no-underline transition hover:no-underline ${
-                active ? "bg-accent text-on-accent" : "text-ink-warm-muted hover:text-ink-warm"
+                isActive(pathname, link.href) ? "bg-accent text-on-accent" : "text-ink-warm-muted hover:text-ink-warm"
               }`}
             >
               {link.label}
             </Link>
-          );
-        })}
-        <div className="ml-auto">
+          ))}
+        </div>
+        <div className="ml-auto flex items-center gap-1">
           <ThemeToggle />
+          <button
+            type="button"
+            onClick={() => setOpenOn(menuOpen ? null : pathname)}
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            aria-controls="nav-menu"
+            className="rounded-full p-1.5 text-ink-warm-muted transition hover:bg-hover hover:text-ink-warm lg:hidden"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+              {menuOpen ? <path d="M6 6L18 18M18 6L6 18" /> : <path d="M4 7H20M4 12H20M4 17H20" />}
+            </svg>
+          </button>
         </div>
       </div>
+      {menuOpen && (
+        <div
+          id="nav-menu"
+          className="absolute inset-x-0 top-full border-b border-gold bg-surface-2 px-4 py-3 shadow-lg backdrop-blur-sm sm:px-8 lg:hidden"
+        >
+          <div className="mx-auto grid max-w-6xl grid-cols-2 gap-1 sm:grid-cols-3">
+            {LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                onClick={() => setOpenOn(null)}
+                className={`rounded-full px-3 py-2 text-sm no-underline transition hover:no-underline ${
+                  isActive(pathname, link.href) ? "bg-accent text-on-accent" : "text-ink-warm-muted hover:bg-hover hover:text-ink-warm"
+                }`}
+              >
+                {link.label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
     </nav>
   );
 }
