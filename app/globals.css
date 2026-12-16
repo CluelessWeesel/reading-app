@@ -377,20 +377,25 @@ body {
    is actually used at, cover fills edge-to-edge with no seam and keeps
    both images' corner glow accents mostly in frame; a busy all-over
    texture like this tiles fine too if an ultra-wide view ever looks
-   awkward, but cover was the better default here. */
-.bg-texture {
+   awkward, but cover was the better default here.
+   Painted on a fixed pseudo-element rather than with
+   `background-attachment: fixed`: that janks on mobile, and the scroll
+   fallback sized the image to <html> (one viewport tall), so on phones the
+   texture stopped after the first screen. `100lvh` sizes it to the
+   largest viewport so it doesn't rescale as the URL bar shows/hides. */
+.bg-texture::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 100lvh;
+  z-index: -1;
+  pointer-events: none;
   background-image: linear-gradient(var(--bg-tint), var(--bg-tint)), var(--bg-texture);
   background-size: cover, cover;
   background-position: center, center;
   background-repeat: no-repeat, no-repeat;
-  background-attachment: fixed, fixed;
-}
-@media (max-width: 767px) {
-  .bg-texture {
-    /* Fixed attachment janks on mobile scroll (repaint on every frame as
-       the URL bar shows/hides) -- scroll with the page there instead. */
-    background-attachment: scroll, scroll;
-  }
 }
 
 /* Elevated, textured-surface card -- translucent so .bg-texture shows
