@@ -20,7 +20,7 @@ const LINKS = [
 ];
 
 // The signed-out pages are full-screen cards with no nav.
-const NO_NAV = new Set(["/unlock", "/login", "/signup", "/forgot-password", "/reset-password"]);
+const NO_NAV = new Set(["/unlock", "/login", "/signup", "/forgot-password", "/reset-password", "/request-access"]);
 
 async function signOut() {
   await createSupabaseBrowserClient().auth.signOut();
@@ -31,7 +31,7 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function NavBar() {
+export function NavBar({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname();
   // The menu remembers which page it was opened on rather than a plain
   // boolean, so navigating anywhere closes it without a setState-in-effect.
@@ -66,9 +66,10 @@ export function NavBar() {
         <Link href="/" className={`${fraunces.className} mr-2 text-lg font-semibold text-ink-warm no-underline hover:no-underline`}>
           The Weeselry
         </Link>
-        {/* Nine links plus the title need ~975px on one row, so below lg
-            they collapse into the hamburger menu instead of overflowing. */}
-        <div className="hidden items-center gap-4 lg:flex">
+        {/* Nine links plus the title, Admin and Sign out need ~1120px on
+            one row, so below xl they collapse into the hamburger menu
+            instead of overflowing. */}
+        <div className="hidden items-center gap-4 xl:flex">
           {LINKS.map((link) => (
             <Link
               key={link.href}
@@ -82,10 +83,20 @@ export function NavBar() {
           ))}
         </div>
         <div className="ml-auto flex items-center gap-1">
+          {isAdmin && (
+            <Link
+              href="/admin"
+              className={`hidden rounded-full px-3 py-1 text-sm no-underline transition hover:no-underline xl:block ${
+                isActive(pathname, "/admin") ? "bg-accent text-on-accent" : "text-ink-warm-muted hover:text-ink-warm"
+              }`}
+            >
+              Admin
+            </Link>
+          )}
           <button
             type="button"
             onClick={signOut}
-            className="hidden rounded-full px-3 py-1 text-sm text-ink-warm-muted transition hover:bg-hover hover:text-ink-warm lg:block"
+            className="hidden rounded-full px-3 py-1 text-sm text-ink-warm-muted transition hover:bg-hover hover:text-ink-warm xl:block"
           >
             Sign out
           </button>
@@ -96,7 +107,7 @@ export function NavBar() {
             aria-label={menuOpen ? "Close menu" : "Open menu"}
             aria-expanded={menuOpen}
             aria-controls="nav-menu"
-            className="rounded-full p-1.5 text-ink-warm-muted transition hover:bg-hover hover:text-ink-warm lg:hidden"
+            className="rounded-full p-1.5 text-ink-warm-muted transition hover:bg-hover hover:text-ink-warm xl:hidden"
           >
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
               {menuOpen ? <path d="M6 6L18 18M18 6L6 18" /> : <path d="M4 7H20M4 12H20M4 17H20" />}
@@ -107,7 +118,7 @@ export function NavBar() {
       {menuOpen && (
         <div
           id="nav-menu"
-          className="absolute inset-x-0 top-full border-b border-gold bg-surface-2 px-4 py-3 shadow-lg backdrop-blur-sm sm:px-8 lg:hidden"
+          className="absolute inset-x-0 top-full border-b border-gold bg-surface-2 px-4 py-3 shadow-lg backdrop-blur-sm sm:px-8 xl:hidden"
         >
           <div className="mx-auto grid max-w-6xl grid-cols-2 gap-1 sm:grid-cols-3">
             {LINKS.map((link) => (
@@ -122,6 +133,17 @@ export function NavBar() {
                 {link.label}
               </Link>
             ))}
+            {isAdmin && (
+              <Link
+                href="/admin"
+                onClick={() => setOpenOn(null)}
+                className={`rounded-full px-3 py-2 text-sm no-underline transition hover:no-underline ${
+                  isActive(pathname, "/admin") ? "bg-accent text-on-accent" : "text-ink-warm-muted hover:bg-hover hover:text-ink-warm"
+                }`}
+              >
+                Admin
+              </Link>
+            )}
             <button
               type="button"
               onClick={signOut}

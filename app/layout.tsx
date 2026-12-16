@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { getCurrentUser } from "@/lib/auth";
 import { NavBar } from "./NavBar";
 import { NavigationOverlay } from "./shared/NavigationOverlay";
 import { ThemeScript } from "./shared/ThemeScript";
@@ -20,11 +21,12 @@ export const metadata: Metadata = {
   description: "A personal reading tracker.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const user = await getCurrentUser();
   return (
     <html
       lang="en"
@@ -40,7 +42,7 @@ export default function RootLayout({
         <ThemeScript />
       </head>
       <body className="bg-texture min-h-full flex flex-col">
-        <NavBar />
+        <NavBar isAdmin={user?.isAdmin ?? false} />
         {children}
         <NavigationOverlay />
       </body>

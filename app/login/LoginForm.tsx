@@ -50,6 +50,9 @@ export function LoginForm({ next, initialError }: { next: string; initialError: 
         <p>
           Have an invite code? <Link href="/signup" className="font-medium text-ink-warm hover:underline">Create an account</Link>
         </p>
+        <p>
+          No invite? <Link href="/request-access" className="font-medium text-ink-warm hover:underline">Request access</Link>
+        </p>
       </div>
     </AuthShell>
   );

@@ -28,3 +28,12 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     isAdmin: rows[0]?.is_admin ?? false,
   };
 });
+
+// For admin-only Route Handlers: the admin user, or a ready-made error
+// response to return as-is (401 signed out, 403 signed in but not admin).
+export async function requireAdmin(): Promise<{ user: CurrentUser; error: null } | { user: null; error: Response }> {
+  const user = await getCurrentUser();
+  if (!user) return { user: null, error: Response.json({ error: "Not signed in" }, { status: 401 }) };
+  if (!user.isAdmin) return { user: null, error: Response.json({ error: "Admins only" }, { status: 403 }) };
+  return { user, error: null };
+}
