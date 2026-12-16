@@ -146,7 +146,7 @@ Pasting an image URL works for the owner but is too fiddly for family. Agreed di
 
 ## Progress
 
-- [ ] Chunk 0: dev environment
+- [x] Chunk 0: dev environment
 - [ ] Chunk 1: accounts and sign-up
 - [ ] Chunk 2a: core reading data scoped
 - [ ] Chunk 2b: rankings and tiers scoped
