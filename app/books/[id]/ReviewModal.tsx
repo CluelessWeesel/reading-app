@@ -40,8 +40,6 @@ export function ReviewModal({
           year_released: book.year_released,
           year_read: book.year_read,
           score: book.score,
-          predicted_score: book.predicted_score,
-          predicted_margin: book.predicted_margin,
           format_raw: book.format_raw,
           format_type: book.format_type,
           word_count: book.word_count,

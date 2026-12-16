@@ -38,8 +38,6 @@ type FormState = {
   year_released: string;
   year_read: string;
   score: string;
-  predicted_score: string;
-  predicted_margin: string;
   format_raw: string;
   format_type: string;
   word_count: string;
@@ -64,8 +62,6 @@ function toFormState(book: Book): FormState {
     year_released: book.year_released != null ? String(book.year_released) : "",
     year_read: book.year_read != null ? String(book.year_read) : "",
     score: book.score != null ? String(book.score) : "",
-    predicted_score: book.predicted_score != null ? String(book.predicted_score) : "",
-    predicted_margin: book.predicted_margin != null ? String(book.predicted_margin) : "",
     format_raw: book.format_raw ?? "",
     format_type: book.format_type ?? "",
     word_count: book.word_count != null ? String(book.word_count) : "",
@@ -118,19 +114,6 @@ function validate(form: FormState): string | null {
     return "Date finished can't be before date started.";
   }
 
-  if (form.predicted_score.trim()) {
-    const p = Number(form.predicted_score);
-    if (Number.isNaN(p) || p < 0.5 || p > 5 || Math.round(p * 2) !== p * 2) {
-      return "Predicted score must be between 0.5 and 5, in steps of 0.5.";
-    }
-  }
-  if (form.predicted_margin.trim()) {
-    const m = Number(form.predicted_margin);
-    if (Number.isNaN(m) || m < 0 || m > 4.5) {
-      return "Predicted margin must be between 0 and 4.5.";
-    }
-  }
-
   return null;
 }
 
@@ -167,14 +150,8 @@ export function EditBookModal({
   // start-book, cleared by finish/DNF) -- the one reliable signal for "still
   // in progress" available here. Reviewing something you haven't finished
   // doesn't make sense, so that field is hidden entirely while reading.
-  // Predicted score/margin are a guess made *before* you know the outcome;
-  // once a book is done (finished or DNF) there's nothing left to predict --
-  // hidden for anything completed from now on, except books that already
-  // carry a predicted value from before this rule existed, kept visible so
-  // that old data stays viewable/backfillable rather than silently hidden.
   const isCurrentlyReading = book.status === "reading";
   const showReview = !isCurrentlyReading;
-  const showPredicted = isCurrentlyReading || book.predicted_score != null || book.predicted_margin != null;
 
   async function handleDelete() {
     if (
@@ -223,8 +200,6 @@ export function EditBookModal({
       year_released: form.year_released.trim() ? Number(form.year_released) : null,
       year_read: form.year_read.trim() ? Number(form.year_read) : null,
       score: form.score.trim() ? Number(form.score) : null,
-      predicted_score: form.predicted_score.trim() ? Number(form.predicted_score) : null,
-      predicted_margin: form.predicted_margin.trim() ? Number(form.predicted_margin) : null,
       format_raw: form.format_raw.trim() || null,
       format_type: form.format_type || null,
       word_count: form.word_count.trim() ? Number(form.word_count) : null,
@@ -504,37 +479,6 @@ export function EditBookModal({
               />
             </div>
           </div>
-
-          {showPredicted && (
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className={modalLabelClass()} htmlFor="field-predicted-score">Predicted score</label>
-                <input
-                  id="field-predicted-score"
-                  className={fieldClass()}
-                  type="number"
-                  step="0.5"
-                  min="0.5"
-                  max="5"
-                  value={form.predicted_score}
-                  onChange={(e) => set("predicted_score", e.target.value)}
-                />
-              </div>
-              <div>
-                <label className={modalLabelClass()} htmlFor="field-predicted-margin">Predicted margin (±)</label>
-                <input
-                  id="field-predicted-margin"
-                  className={fieldClass()}
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  max="4.5"
-                  value={form.predicted_margin}
-                  onChange={(e) => set("predicted_margin", e.target.value)}
-                />
-              </div>
-            </div>
-          )}
 
           <div className="grid grid-cols-2 gap-4">
             <div>

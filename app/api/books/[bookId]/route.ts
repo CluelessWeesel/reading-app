@@ -52,8 +52,6 @@ export async function PATCH(
     isbn,
     status,
     review,
-    predicted_score,
-    predicted_margin,
     reason,
     historicalConfirmed,
     gateway_book_id,
@@ -100,24 +98,6 @@ export async function PATCH(
   }
   if (subgenre != null && (typeof subgenre !== "string" || !subgenre.trim())) {
     return NextResponse.json({ error: "Subgenre must be a non-empty string, or omitted." }, { status: 400 });
-  }
-  if (predicted_score != null) {
-    if (
-      !isFiniteNumber(predicted_score) ||
-      predicted_score < 0.5 ||
-      predicted_score > 5 ||
-      Math.round(predicted_score * 2) !== predicted_score * 2
-    ) {
-      return NextResponse.json(
-        { error: "Predicted score must be between 0.5 and 5, in steps of 0.5." },
-        { status: 400 }
-      );
-    }
-  }
-  if (predicted_margin != null) {
-    if (!isFiniteNumber(predicted_margin) || predicted_margin < 0 || predicted_margin > 4.5) {
-      return NextResponse.json({ error: "Predicted margin must be between 0 and 4.5." }, { status: 400 });
-    }
   }
   if (
     typeof date_started === "string" &&
@@ -223,17 +203,21 @@ export async function PATCH(
     // needing another manual re-run of scripts/backfill-authors.ts.
     const authorIdVal = await resolveAuthorId(client, authorVal);
 
+    // predicted_score/margin/at are deliberately never written here: a
+    // prediction is set on the TBR entry and carried over by start-book, then
+    // locked. Writing them from this route meant any caller that omitted the
+    // fields (the finish ceremony's Confirm Details step did) wiped them.
     const { rows, rowCount } = await client.query(
       `update books as b set
          title = $1, author = $2, series = $3, series_number = $4, genre = $5,
          year_released = $6, year_read = $7, score = $8, format_raw = $9,
          format_type = $10, word_count = $11, page_count = $12, narrator = $13,
          reread = $14, date_started = $15, date_finished = $16, isbn = $17, status = $18,
-         review = $19, subgenre = $20, predicted_score = $21, predicted_margin = $22,
-         author_id = $23, gateway_book_id = $24, gateway_person = $25, gateway_source = $26,
-         gateway_note = $27,
-         gateway_checked_at = case when $28 then coalesce(b.gateway_checked_at, now()) else b.gateway_checked_at end
-       where b.book_id = $29
+         review = $19, subgenre = $20,
+         author_id = $21, gateway_book_id = $22, gateway_person = $23, gateway_source = $24,
+         gateway_note = $25,
+         gateway_checked_at = case when $26 then coalesce(b.gateway_checked_at, now()) else b.gateway_checked_at end
+       where b.book_id = $27
        returning
          b.book_id, b.title, b.author, b.series, b.genre, b.subgenre, b.year_released, b.year_read,
          b.format_raw, b.format_type, b.page_count, b.narrator, b.reread, b.isbn, b.status, b.cover_url,
@@ -271,8 +255,6 @@ export async function PATCH(
         statusVal,
         reviewVal,
         subgenreVal,
-        predicted_score ?? null,
-        predicted_margin ?? null,
         authorIdVal,
         gatewayBookIdVal,
         gatewayPersonVal,
