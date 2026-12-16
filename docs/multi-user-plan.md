@@ -28,7 +28,7 @@ Build it in chunks. Each chunk ends with a working site that is deployed and use
 
 **Personal: add `user_id uuid not null references auth.users(id) on delete cascade` to every one**, plus an index on `user_id`. Add it even to child tables that could be reached through `books`, so every query can filter directly and delete-account is a simple cascade.
 
-books, tbr, current_books, daily_reading, book_rankings, book_ratings, book_tiers, tier_moves, rank_changes, score_changes, book_narrators, book_graph_placement, gateway_node_placement, series_rankings, series_rank_changes, prompt_answers, reading_goals, generated_stories, rambler_reviews, app_settings, weesels, weesel_years, weesel_amendments, weesel_ceremony_progress, weesel_watchlist
+books, tbr, current_books, daily_reading, book_rankings, book_ratings, book_tiers, tier_moves, rank_changes, score_changes, book_narrators, book_graph_placement, gateway_node_placement, gateway_node_photos, series_rankings, series_rank_changes, prompt_answers, reading_goals, generated_stories, rambler_reviews, app_settings, weesels, weesel_years, weesel_amendments, weesel_ceremony_progress, weesel_watchlist
 
 **Per-user config, seeded from defaults (also get `user_id`):** prompts, rating_categories, rating_templates, weesel_categories. Their text primary keys or unique constraints need `user_id` added (see below), and foreign keys that point at them become composite or move to surrogate ids.
 
@@ -52,6 +52,7 @@ books, tbr, current_books, daily_reading, book_rankings, book_ratings, book_tier
 | weesel_categories | unique (name), unique (prestige_order) | both gain user_id |
 | weesels | unique (year, category, nominee) | unique (user_id, year, category, nominee) |
 | gateway_node_placement | PK (node_key) | PK (user_id, node_key) |
+| gateway_node_photos | PK (node_key) | PK (user_id, node_key) |
 | prompts, rating_categories, rating_templates | text keys | gain user_id |
 
 Check actual constraint names in the DB before altering (`select conname from pg_constraint where conrelid = 'table'::regclass`), as CLAUDE.md says. Any `ON CONFLICT (...)` clause in the code must be updated to match the new constraints or inserts will start failing.
@@ -87,7 +88,8 @@ Goal: real logins replace the passcode. Data is untouched and still effectively 
 Goal: every personal row belongs to someone and every query is scoped. Biggest chunk, so split it into sub-chunks by area and ship each one:
 
 - 2a: books, tbr, current_books, daily_reading, book_narrators, reading_goals, app_settings (the core reading and logging flow)
-- 2b: rankings, tiers, ratings, score and rank change logs, series rankings, graph and gateway placement
+  - Cover copy-on-add (see "Pictures" below) lands here: when a book is added to TBR or started, copy `cover_url` from any existing books/tbr row for the same normalised title + author, across all users.
+- 2b: rankings, tiers, ratings, score and rank change logs, series rankings, graph and gateway placement and photos
 - 2c: Weesels (all weesel_* tables), prompts and prompt_answers, generated_stories, rambler_reviews
 
 For each sub-chunk:
@@ -106,6 +108,7 @@ Suggested pattern to make forgetting the filter harder: a small `lib/userDb.ts` 
 - Settings pages so users can edit their own prompts and categories.
 - Decide edit rules for shared authors, narrators and series.
 - Check every page works for a brand-new user with zero books (empty states, divide-by-zero in stats, charts with no data).
+- Automatic cover lookup and photo upload (see "Pictures" below), so family members never have to deal with image links.
 
 ### Chunk 4: sharing, privacy and account deletion
 
@@ -114,6 +117,17 @@ Suggested pattern to make forgetting the filter harder: a small `lib/userDb.ts` 
 - A people page listing family/friends whose sections are visible to you.
 - Privacy page and "delete my account" (cascades through `user_id` foreign keys, plus deleting the auth user).
 - Revisit genres (shared vs per-user).
+
+## Pictures
+
+Pasting an image URL works for the owner but is too fiddly for family. Agreed direction:
+
+- **Book covers: shared by copy.** When anyone adds a book (TBR or start), copy the cover URL from the same book (normalised title + author) on any account. It's a copy, not a link: each user can change their own cover without affecting anyone else, and later changes don't propagate. No opt-in "default" setting for now.
+- **Automatic cover lookup** (Open Library / Google Books, by ISBN or title + author) so most books get a cover with no pasting, even the first copy. Pasting stays as the override.
+- **Upload button** for photos that only exist on someone's phone (mostly gateway starter photos of real people), stored in Supabase Storage (on the free plan).
+- **Authors, narrators, series** are shared tables, so their photos are already shared by everyone.
+- **Gateway starter photos stay per-user** (`gateway_node_photos`): "Dad" means something different on each account.
+- **To discuss later:** the owner adding and managing photos on family members' accounts (mum, sisters), eg an admin or "family helper" permission.
 
 ## Scaling notes
 
