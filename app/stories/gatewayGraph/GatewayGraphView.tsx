@@ -9,6 +9,7 @@ import type { BookPlacementRow, NodePlacementRow } from "./arrangeMath";
 import { ArrangeTree } from "./ArrangeTree";
 import { BloodlineGrid } from "./BloodlineGrid";
 import { FocusedBloodline } from "./FocusedBloodline";
+import { GatewayPhotosContext } from "./RootAvatar";
 import { StatsPanel } from "./StatsPanel";
 import { WholeTreeByDate } from "./WholeTreeByDate";
 
@@ -19,55 +20,73 @@ export function GatewayGraphView({
   tbrRows,
   bookPlacements,
   nodePlacements,
+  nodePhotos,
 }: {
   rows: GatewayBookRow[];
   tbrRows: TbrGatewayRow[];
   bookPlacements: BookPlacementRow[];
   nodePlacements: NodePlacementRow[];
+  nodePhotos: Record<string, string>;
 }) {
   const summary = useMemo(() => computeGatewayGraph(rows, tbrRows), [rows, tbrRows]);
   const [view, setView] = useState<View>({ kind: "grid" });
+  const [photos, setPhotos] = useState(nodePhotos);
+  const photosContext = useMemo(
+    () => ({
+      photos,
+      setPhoto: (nodeKey: string, photoUrl: string | null) =>
+        setPhotos((prev) => {
+          const next = { ...prev };
+          if (photoUrl) next[nodeKey] = photoUrl;
+          else delete next[nodeKey];
+          return next;
+        }),
+    }),
+    [photos]
+  );
 
   const isSparse = summary.bloodlines.length === 0 && summary.orphans.length === 0;
   const focusedBloodline = view.kind === "focused" ? summary.bloodlines.find((b) => b.rootKey === view.rootKey) ?? null : null;
 
   return (
-    <div>
-      <h1 className={`${fraunces.className} text-3xl font-semibold text-ink-warm sm:text-4xl`}>Gateway Graph</h1>
-      <p className="mb-6 mt-1 text-sm text-ink-warm-faint">Where your reading came from, one branch at a time.</p>
+    <GatewayPhotosContext.Provider value={photosContext}>
+      <div>
+        <h1 className={`${fraunces.className} text-3xl font-semibold text-ink-warm sm:text-4xl`}>Gateway Graph</h1>
+        <p className="mb-6 mt-1 text-sm text-ink-warm-faint">Where your reading came from, one branch at a time.</p>
 
-      {isSparse ? (
-        <div className="grid items-start gap-5 lg:grid-cols-[1fr_320px]">
-          <SparseState untracedCount={summary.untracedCount} totalBooks={summary.totalBooks} untracedBooks={summary.untracedBooks} />
-          <StatsPanel summary={summary} />
-        </div>
-      ) : view.kind === "wholeDate" ? (
-        <WholeTreeByDate bloodlines={summary.bloodlines} onClose={() => setView({ kind: "grid" })} />
-      ) : view.kind === "arrange" ? (
-        <ArrangeTree
-          summary={summary}
-          bookPlacements={bookPlacements}
-          nodePlacements={nodePlacements}
-          onBack={() => setView({ kind: "grid" })}
-        />
-      ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-[1fr_320px]">
-          <div className="min-w-0 rounded-2xl border border-gold bg-surface-1 p-5 shadow-sm">
-            {view.kind === "focused" && focusedBloodline ? (
-              <FocusedBloodline bloodline={focusedBloodline} onBack={() => setView({ kind: "grid" })} />
-            ) : (
-              <BloodlineGrid
-                summary={summary}
-                onFocus={(rootKey) => setView({ kind: "focused", rootKey })}
-                onOpenWholeDate={() => setView({ kind: "wholeDate" })}
-                onOpenArrange={() => setView({ kind: "arrange" })}
-              />
-            )}
+        {isSparse ? (
+          <div className="grid items-start gap-5 lg:grid-cols-[1fr_320px]">
+            <SparseState untracedCount={summary.untracedCount} totalBooks={summary.totalBooks} untracedBooks={summary.untracedBooks} />
+            <StatsPanel summary={summary} />
           </div>
-          <StatsPanel summary={summary} />
-        </div>
-      )}
-    </div>
+        ) : view.kind === "wholeDate" ? (
+          <WholeTreeByDate bloodlines={summary.bloodlines} onClose={() => setView({ kind: "grid" })} />
+        ) : view.kind === "arrange" ? (
+          <ArrangeTree
+            summary={summary}
+            bookPlacements={bookPlacements}
+            nodePlacements={nodePlacements}
+            onBack={() => setView({ kind: "grid" })}
+          />
+        ) : (
+          <div className="grid items-start gap-5 lg:grid-cols-[1fr_320px]">
+            <div className="min-w-0 rounded-2xl border border-gold bg-surface-1 p-5 shadow-sm">
+              {view.kind === "focused" && focusedBloodline ? (
+                <FocusedBloodline bloodline={focusedBloodline} onBack={() => setView({ kind: "grid" })} />
+              ) : (
+                <BloodlineGrid
+                  summary={summary}
+                  onFocus={(rootKey) => setView({ kind: "focused", rootKey })}
+                  onOpenWholeDate={() => setView({ kind: "wholeDate" })}
+                  onOpenArrange={() => setView({ kind: "arrange" })}
+                />
+              )}
+            </div>
+            <StatsPanel summary={summary} />
+          </div>
+        )}
+      </div>
+    </GatewayPhotosContext.Provider>
   );
 }
 

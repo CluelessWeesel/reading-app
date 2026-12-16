@@ -43,3 +43,11 @@ export async function getGatewayNodePlacements(): Promise<NodePlacementRow[]> {
   );
   return rows;
 }
+
+// node_key -> photo URL, for person/source roots that have one set.
+export async function getGatewayNodePhotos(): Promise<Record<string, string>> {
+  const { rows } = await pool.query<{ node_key: string; photo_url: string }>(
+    `select node_key, photo_url from gateway_node_photos`
+  );
+  return Object.fromEntries(rows.map((r) => [r.node_key, r.photo_url]));
+}

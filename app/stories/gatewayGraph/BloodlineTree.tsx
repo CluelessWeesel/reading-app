@@ -2,23 +2,10 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { fraunces } from "../../shared/fonts";
 import { CoverThumb } from "../../shared/CoverThumb";
-import { coverGradient } from "../../shared/coverPalette";
 import type { Bloodline, GraphNode } from "./math";
 import { nodeLabel } from "./math";
-
-function RootAvatar({ name, className }: { name: string; className: string }) {
-  return (
-    <div
-      className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br shadow-sm ring-2 ring-gold-ink ${coverGradient(
-        name
-      )} ${className}`}
-    >
-      <span className={`${fraunces.className} font-semibold text-black/30 dark:text-white/30`}>{name.charAt(0)}</span>
-    </div>
-  );
-}
+import { RootAvatar, RootNameBubble } from "./RootAvatar";
 
 type Mode =
   | "static" // grid preview thumbnail -- no per-node interaction, the whole card is the click target
@@ -132,7 +119,7 @@ export function BloodlineTree({
           node.kind === "book" ? (
             <CoverThumb title={node.title} coverUrl={node.coverUrl} className="h-full w-full" />
           ) : (
-            <RootAvatar name={node.name} className="h-full w-full" />
+            <RootAvatar nodeKey={node.key} name={node.name} />
           );
 
         let box;
@@ -164,7 +151,7 @@ export function BloodlineTree({
         return (
           <div
             key={node.key}
-            className="absolute flex flex-col items-center transition-opacity"
+            className={`absolute flex flex-col items-center transition-opacity ${node.kind !== "book" ? "group hover:z-20" : ""}`}
             style={{
               left: `${x * 100}%`,
               top: `${y * 100}%`,
@@ -174,6 +161,7 @@ export function BloodlineTree({
             onMouseEnter={hoverEnabled ? () => setHoverKey(node.key) : undefined}
             onMouseLeave={hoverEnabled ? () => setHoverKey((k) => (k === node.key ? null : k)) : undefined}
           >
+            {node.kind !== "book" && <RootNameBubble name={node.name} />}
             {box}
             {variant === "focused" && (
               <span className="mt-1 max-w-[90px] truncate text-center text-[9px] text-ink-warm-faint">{label}</span>

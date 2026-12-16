@@ -4,9 +4,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useRouter } from "next/navigation";
 import { fraunces } from "../../shared/fonts";
 import { CoverThumb } from "../../shared/CoverThumb";
-import { coverGradient } from "../../shared/coverPalette";
 import { computeArrangedGraph, dateToY, type ArrangedGraph, type BookPlacementRow, type NodePlacementRow } from "./arrangeMath";
 import type { GatewayGraphSummary } from "./math";
+import { RootAvatar, RootNameBubble } from "./RootAvatar";
 
 const BOOK_W = 75;
 const BOOK_H = 112.5;
@@ -193,18 +193,6 @@ function dragShape(start: EdgeShape, handleIndex: number, dx: number, dy: number
       : { ...start, control2Dx: start.control2Dx! + dx, control2Dy: start.control2Dy! + dy };
   }
   return { ...STRAIGHT, curved: true, controlDx: (start.controlDx ?? 0) + 2 * dx, controlDy: (start.controlDy ?? 0) + 2 * dy };
-}
-
-function RootAvatar({ name }: { name: string }) {
-  return (
-    <div
-      className={`flex h-full w-full items-center justify-center rounded-full bg-gradient-to-br shadow-sm ring-2 ring-gold-ink ${coverGradient(
-        name
-      )}`}
-    >
-      <span className={`${fraunces.className} font-semibold text-black/30 dark:text-white/30`}>{name.charAt(0)}</span>
-    </div>
-  );
 }
 
 function EdgeToolbar({ left, top, style, onChange }: { left: number; top: number; style: EdgeStyle; onChange: (style: EdgeStyle) => void }) {
@@ -806,7 +794,9 @@ export function ArrangeTree({
                   key={n.key}
                   ref={ref}
                   onPointerDown={onPointerDown}
-                  className="pointer-events-auto absolute flex touch-none select-none flex-col items-center cursor-grab"
+                  className={`pointer-events-auto absolute flex touch-none select-none flex-col items-center cursor-grab ${
+                    n.kind !== "book" ? "group hover:z-20" : ""
+                  }`}
                   style={{ left, top, transform: "translate(-50%, -50%)" }}
                 >
                   {n.kind === "book" ? (
@@ -814,9 +804,12 @@ export function ArrangeTree({
                       <CoverThumb title={n.title} coverUrl={n.coverUrl} className="h-full w-full" />
                     </div>
                   ) : (
-                    <div style={{ width: ROOT_SIZE * zoom, height: ROOT_SIZE * zoom, fontSize: 16 * zoom }}>
-                      <RootAvatar name={n.name} />
-                    </div>
+                    <>
+                      <RootNameBubble name={n.name} />
+                      <div style={{ width: ROOT_SIZE * zoom, height: ROOT_SIZE * zoom, fontSize: 16 * zoom }}>
+                        <RootAvatar nodeKey={n.key} name={n.name} />
+                      </div>
+                    </>
                   )}
                 </div>
               );

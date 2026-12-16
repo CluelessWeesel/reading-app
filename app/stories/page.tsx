@@ -1,5 +1,5 @@
 import { pool } from "@/lib/db";
-import { getGatewayGraphRows, getGatewayGraphTbrRows, getBookGraphPlacements, getGatewayNodePlacements } from "./gatewayGraph/data";
+import { getGatewayGraphRows, getGatewayGraphTbrRows, getBookGraphPlacements, getGatewayNodePlacements, getGatewayNodePhotos } from "./gatewayGraph/data";
 import { GatewayGraphView } from "./gatewayGraph/GatewayGraphView";
 import { StoriesSection, type StoryListRow } from "./StoriesSection";
 import { StoriesTabs } from "./StoriesTabs";
@@ -18,12 +18,13 @@ async function getStories(): Promise<StoryListRow[]> {
 }
 
 export default async function StoriesPage() {
-  const [stories, gatewayRows, gatewayTbrRows, bookPlacements, nodePlacements] = await Promise.all([
+  const [stories, gatewayRows, gatewayTbrRows, bookPlacements, nodePlacements, nodePhotos] = await Promise.all([
     getStories(),
     getGatewayGraphRows(),
     getGatewayGraphTbrRows(),
     getBookGraphPlacements(),
     getGatewayNodePlacements(),
+    getGatewayNodePhotos(),
   ]);
 
   return (
@@ -37,6 +38,7 @@ export default async function StoriesPage() {
               tbrRows={gatewayTbrRows}
               bookPlacements={bookPlacements}
               nodePlacements={nodePlacements}
+              nodePhotos={nodePhotos}
             />
           }
         />
