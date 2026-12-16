@@ -3,20 +3,29 @@
 # The Weeselry — a personal reading tracker
 
 Next.js App Router + Turbopack + TypeScript + Tailwind v4 (CSS-first config, tokens in `app/globals.css`).
-Direct `pg` Pool against Supabase Postgres — **no ORM**. One user, no staging environment: all testing happens against real production data.
+Direct `pg` Pool against Supabase Postgres — **no ORM**.
+
+## Dev vs production databases
+
+There are two Supabase projects (both Postgres 17, Singapore region):
+- **dev** (`weeselry-dev`): what `.env.local` points at. Local work, scripts and checks run here by default. It started as a full copy of production's `public` schema and can be freely written to or reset.
+- **production**: the real reading data. Its connection string lives only in `.env.prod.local` (git-ignored). Touch it only deliberately, when the user asks for something to happen on the live site, e.g. applying a migration that is shipping.
+
+Vercel Production uses the production database. Preview deployments should use dev (configured per environment in Vercel).
 
 ## Working with the database
 
-- Schema changes are plain SQL files in `supabase/migrations/NNNN_description.sql`, numbered sequentially. There is no migration CLI/runner — apply a new file by hand with a disposable script:
+- Schema changes are plain SQL files in `supabase/migrations/NNNN_description.sql`, numbered sequentially. There is no migration CLI/runner — apply a new file by hand with a disposable script, **to dev first**, then to production (`.env.prod.local`) only when the change is about to ship:
   ```js
   // scripts/_apply-migration.mjs
   import { config } from "dotenv"; import fs from "node:fs"; import pg from "pg";
-  config({ path: ".env.local" });
+  config({ path: process.argv[3] ?? ".env.local" }); // pass .env.prod.local to target production
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, ssl: { rejectUnauthorized: false } });
   await pool.query(fs.readFileSync(process.argv[2], "utf8"));
   ```
   then delete the script. Before altering a constraint, check its actual generated name first (`select conname from pg_constraint where conrelid = 'table'::regclass`) — don't assume Postgres's default naming.
 - One-off DB checks/backfills: write to `scripts/_check-*.mjs` / `scripts/_verify-*.mjs`, run with `node`, delete immediately after use. Never leave throwaway scripts in the repo.
+- Refreshing dev from production: Postgres client tools come from Homebrew `libpq` (`$(brew --prefix libpq)/bin`). `pg_dump --schema=public --no-owner --no-privileges -Fc` from production, then `pg_restore --no-owner --no-privileges` into dev (the "schema public already exists" error is expected). Use the session-mode port **5432** on the pooler host for both: pg_dump/pg_restore don't work reliably through transaction pooling (6543), which the app itself uses.
 - Frozen/derived data (generated_stories, tier boards, etc.) that depends on since-fixed logic needs an explicit wipe-and-regenerate, not just a code fix — check for a `backfill:*` npm script first.
 
 ## Working with the dev server
