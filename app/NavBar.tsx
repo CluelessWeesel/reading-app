@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { fraunces } from "./shared/fonts";
 import { ThemeToggle } from "./shared/ThemeToggle";
 
@@ -17,6 +18,14 @@ const LINKS = [
   { href: "/weesels", label: "Weesels" },
   { href: "/stories", label: "Stories" },
 ];
+
+// The signed-out pages are full-screen cards with no nav.
+const NO_NAV = new Set(["/unlock", "/login", "/signup", "/forgot-password", "/reset-password"]);
+
+async function signOut() {
+  await createSupabaseBrowserClient().auth.signOut();
+  window.location.href = "/login";
+}
 
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
@@ -46,7 +55,7 @@ export function NavBar() {
     };
   }, [menuOpen]);
 
-  if (pathname === "/unlock") return null;
+  if (NO_NAV.has(pathname)) return null;
 
   return (
     <nav
@@ -73,6 +82,13 @@ export function NavBar() {
           ))}
         </div>
         <div className="ml-auto flex items-center gap-1">
+          <button
+            type="button"
+            onClick={signOut}
+            className="hidden rounded-full px-3 py-1 text-sm text-ink-warm-muted transition hover:bg-hover hover:text-ink-warm lg:block"
+          >
+            Sign out
+          </button>
           <ThemeToggle />
           <button
             type="button"
@@ -106,6 +122,13 @@ export function NavBar() {
                 {link.label}
               </Link>
             ))}
+            <button
+              type="button"
+              onClick={signOut}
+              className="rounded-full px-3 py-2 text-left text-sm text-ink-warm-muted transition hover:bg-hover hover:text-ink-warm"
+            >
+              Sign out
+            </button>
           </div>
         </div>
       )}

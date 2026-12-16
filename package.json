@@ -22,6 +22,8 @@
     "seed:gateway-tree-placement": "tsx scripts/seed-gateway-tree-placement.ts"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.1",
     "dotenv": "^17.4.2",
     "html-to-image": "^1.11.13",
     "next": "16.2.10",
