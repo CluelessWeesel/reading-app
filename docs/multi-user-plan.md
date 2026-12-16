@@ -129,6 +129,14 @@ Pasting an image URL works for the owner but is too fiddly for family. Agreed di
 - **Gateway starter photos stay per-user** (`gateway_node_photos`): "Dad" means something different on each account.
 - **To discuss later:** the owner adding and managing photos on family members' accounts (mum, sisters), eg an admin or "family helper" permission.
 
+## Names
+
+- **Site name:** still to be chosen (ideas so far: Bookplate, Ex Libris, Commonplace, Marginalia, The Reading Room, Folio, Dog-ear). Keep it in one constant; "The Weeselry" stays as the placeholder. Used only where no one is logged in or for the whole site: browser tab, login and sign-up pages, share images.
+- **Per-user library name and awards name:** each account names its own library (owner: "The Weeselry") and its awards (owner: "Weesels"). Stored in `app_settings`, so they become per-user in chunk 2a. New accounts default to something plain ("<Name>'s Library", "Book Awards") and can rename in settings. Viewing someone's shared sections shows their names.
+- About 25 hard-coded spots (nav, home header, /weesels pages, ceremony, share-image routes, wrapped/recap text) move to one helper that returns these names. Done in chunk 3, or earlier while still single-user since it changes nothing visible.
+- Rename the `/weesels` route to `/awards`, redirecting the old URLs.
+- Already-generated stories keep "Weesels" baked in, which is fine for the owner; new users' stories generate with their own names.
+
 ## Scaling notes
 
 - `lib/db.ts` notes the Supabase session-mode pooler caps the project at 15 clients. On Vercel, each serverless instance gets its own Pool, so more users means more instances means connection exhaustion. Switch the app to the transaction-mode pooler (port 6543) during chunk 1 or 2. Transaction mode does not support named prepared statements, so check how `pg` is used (plain parameterised `pool.query` is fine). Scripts can stay on session mode.
