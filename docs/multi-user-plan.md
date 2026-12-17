@@ -152,8 +152,8 @@ Pasting an image URL works for the owner but is too fiddly for family. Agreed di
 
 - [x] Chunk 0: dev environment
 - [x] Chunk 1: accounts and sign-up (Google sign-in still to fix: dev client gives invalid_client; live needs its own Google client + provider setup)
-- [ ] Chunk 2a: core reading data scoped
-- [ ] Chunk 2b: rankings and tiers scoped
-- [ ] Chunk 2c: Weesels, prompts, stories scoped
+- [x] Chunk 2a: core reading data scoped
+- [x] Chunk 2b: rankings and tiers scoped
+- [x] Chunk 2c: Weesels, prompts, stories scoped
 - [ ] Chunk 3: starter setup
 - [ ] Chunk 4: sharing, privacy, deletion
