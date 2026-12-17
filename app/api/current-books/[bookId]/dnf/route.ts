@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 
 // Mark DNF: the books row persists as a historical record (status='DNF'),
 // but it stops being "currently reading".
@@ -7,6 +8,8 @@ export async function POST(
   _request: NextRequest,
   { params }: { params: Promise<{ bookId: string }> }
 ) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const { bookId } = await params;
   const bookIdNum = Number(bookId);
   if (!Number.isInteger(bookIdNum)) {
@@ -18,14 +21,14 @@ export async function POST(
     await client.query("BEGIN");
 
     const { rowCount } = await client.query(
-      `update books set status = 'DNF' where book_id = $1`,
-      [bookIdNum]
+      `update books set status = 'DNF' where book_id = $1 and user_id = $2`,
+      [bookIdNum, user.id]
     );
     if (rowCount === 0) {
       await client.query("ROLLBACK");
       return NextResponse.json({ error: "Book not found" }, { status: 404 });
     }
-    await client.query(`delete from current_books where book_id = $1`, [bookIdNum]);
+    await client.query(`delete from current_books where book_id = $1 and user_id = $2`, [bookIdNum, user.id]);
 
     await client.query("COMMIT");
     return NextResponse.json({ book_id: bookIdNum, status: "DNF" });

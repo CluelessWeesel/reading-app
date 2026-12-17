@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { pool } from "@/lib/db";
+import { requireUserId } from "@/lib/auth";
 import { fraunces } from "@/app/shared/fonts";
 import { daysBetweenInclusive } from "@/app/shared/isoDate";
 import { FORMAT_LABELS } from "@/app/shared/formatLabels";
@@ -22,7 +23,10 @@ import { DropCapText } from "@/app/shared/DropCap";
 
 export const dynamic = "force-dynamic";
 
-async function getBook(bookId: number): Promise<Book | null> {
+// The ownership check for the whole page: every other query below is keyed
+// by this book_id, and child rows (ratings, logs, tiers...) always belong to
+// the book's owner, so once this returns the user's own book they're scoped.
+async function getBook(userId: string, bookId: number): Promise<Book | null> {
   const { rows } = await pool.query<Book>(
     `select b.book_id, b.title, b.author, b.author_id::int as author_id, b.series, b.genre, b.subgenre, b.year_read,
             b.year_released, b.format_raw, b.format_type, b.page_count, b.narrator,
@@ -38,16 +42,16 @@ async function getBook(bookId: number): Promise<Book | null> {
             to_char(b.gateway_checked_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as gateway_checked_at,
             gb.title as gateway_book_title, gb.author as gateway_book_author, gb.cover_url as gateway_book_cover_url
      from books b
-     left join books gb on gb.book_id = b.gateway_book_id
-     where b.book_id = $1`,
-    [bookId]
+     left join books gb on gb.book_id = b.gateway_book_id and gb.user_id = b.user_id
+     where b.book_id = $1 and b.user_id = $2`,
+    [bookId, userId]
   );
   return rows[0] ?? null;
 }
 
 type RankingInfo = { badge: string; background: string; color: string; rank: number; total: number; year: number };
 
-async function getRankingInfo(bookId: number): Promise<RankingInfo | null> {
+async function getRankingInfo(userId: string, bookId: number): Promise<RankingInfo | null> {
   const { rows } = await pool.query<{ rank: number; year: number; list_id: string }>(
     `select rank, year, list_id from book_rankings where book_id = $1 limit 1`,
     [bookId]
@@ -56,8 +60,9 @@ async function getRankingInfo(bookId: number): Promise<RankingInfo | null> {
   const { rank, year, list_id } = rows[0];
 
   const { rows: countRows } = await pool.query<{ total: number }>(
-    `select count(*)::int as total from book_rankings where list_id = $1`,
-    [list_id]
+    `select count(*)::int as total from book_rankings r join books b on b.book_id = r.book_id
+     where r.list_id = $1 and b.user_id = $2`,
+    [list_id, userId]
   );
   const total = countRows[0].total;
 
@@ -172,18 +177,22 @@ async function getBookNarrators(bookId: number): Promise<{ id: number; name: str
   return rows;
 }
 
-async function getEditMetadata(): Promise<{ allGenres: string[]; seriesOptions: string[]; subgenreOptions: string[] }> {
+async function getEditMetadata(
+  userId: string
+): Promise<{ allGenres: string[]; seriesOptions: string[]; subgenreOptions: string[] }> {
   const [genres, series, subgenres] = await Promise.all([
     pool.query<{ genre: string }>(`select genre from genres order by genre asc`),
     pool.query<{ series: string }>(
-      `select distinct series from books where series is not null order by series asc`
+      `select distinct series from books where user_id = $1 and series is not null order by series asc`,
+      [userId]
     ),
     pool.query<{ subgenre: string }>(
       `select distinct subgenre from (
-         select subgenre from books where subgenre is not null
+         select subgenre from books where user_id = $1 and subgenre is not null
          union
-         select subgenre from tbr where subgenre is not null
-       ) s order by subgenre asc`
+         select subgenre from tbr where user_id = $1 and subgenre is not null
+       ) s order by subgenre asc`,
+      [userId]
     ),
   ]);
   return {
@@ -217,17 +226,18 @@ export default async function BookDetailPage({ params }: { params: Promise<{ id:
   const bookId = Number(id);
   if (!Number.isInteger(bookId)) notFound();
 
-  const book = await getBook(bookId);
+  const userId = await requireUserId();
+  const book = await getBook(userId, bookId);
   if (!book) notFound();
 
   const [rankingInfo, ratings, promptAnswers, { allGenres, seriesOptions, subgenreOptions }, dailyReading, modelPrediction, honours, adjustmentHistory, bookNarrators, tierInfo] =
     await Promise.all([
-      getRankingInfo(bookId),
+      getRankingInfo(userId, bookId),
       getRatings(bookId),
       getPromptAnswers(bookId),
-      getEditMetadata(),
+      getEditMetadata(userId),
       getDailyReading(bookId),
-      computePredictedScore(book),
+      computePredictedScore(userId, book),
       getBookHonours(bookId),
       getAdjustmentHistory(bookId),
       getBookNarrators(bookId),
@@ -235,6 +245,7 @@ export default async function BookDetailPage({ params }: { params: Promise<{ id:
     ]);
 
   const { stats: derivedStats, paceChart } = await computeDerivedStats(
+    userId,
     book,
     rankingInfo && { rank: rankingInfo.rank, total: rankingInfo.total, year: rankingInfo.year }
   );

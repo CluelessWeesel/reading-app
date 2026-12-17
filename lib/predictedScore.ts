@@ -16,14 +16,17 @@ function clamp(n: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, n));
 }
 
+// $1 is always the user id -- the model only ever learns from the reader's
+// own scores.
 async function groupStat(
+  userId: string,
   whereClause: string,
   params: unknown[]
 ): Promise<{ n: number; mean: number | null; sd: number | null }> {
   const { rows } = await pool.query(
     `select count(*)::int as n, avg(score)::float8 as mean, stddev_samp(score)::float8 as sd
-     from books where ${whereClause}`,
-    params
+     from books where user_id = $1 and ${whereClause}`,
+    [userId, ...params]
   );
   return rows[0];
 }
@@ -44,7 +47,7 @@ type Signal = {
 // that signal type tends to be). The margin reflects both how much the
 // signals disagree with each other and how little data underpins them.
 // Returns null only if there are no other scored books anywhere to learn from.
-export async function computePredictedScore(book: {
+export async function computePredictedScore(userId: string, book: {
   book_id: number;
   author: string | null;
   series: string | null;
@@ -52,7 +55,7 @@ export async function computePredictedScore(book: {
   genre: string | null;
   format_type: string | null;
 }): Promise<PredictedScoreResult | null> {
-  const overall = await groupStat("book_id != $1 and score is not null", [book.book_id]);
+  const overall = await groupStat(userId, "book_id != $2 and score is not null", [book.book_id]);
   if (!overall.n || overall.mean == null) return null;
 
   const mu0 = overall.mean;
@@ -95,7 +98,7 @@ export async function computePredictedScore(book: {
 
   for (const signal of signals) {
     if (!signal.value) continue;
-    const stat = await groupStat(`${signal.column} = $2 and book_id != $1 and score is not null`, [
+    const stat = await groupStat(userId, `${signal.column} = $3 and book_id != $2 and score is not null`, [
       book.book_id,
       signal.value,
     ]);

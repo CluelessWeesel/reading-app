@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 import { maxPosition } from "@/app/shared/positionMath";
 
 // Fixes a mistaken day's page count. current_books.position is the running
@@ -12,6 +13,8 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const { id } = await params;
   const idNum = Number(id);
   if (!Number.isInteger(idNum)) {
@@ -29,8 +32,8 @@ export async function PATCH(
     await client.query("BEGIN");
 
     const { rows: existingRows } = await client.query(
-      `select book_id, pages from daily_reading where id = $1 for update`,
-      [idNum]
+      `select book_id, pages from daily_reading where id = $1 and user_id = $2 for update`,
+      [idNum, user.id]
     );
     if (existingRows.length === 0) {
       await client.query("ROLLBACK");
@@ -49,9 +52,9 @@ export async function PATCH(
       }>(
         `select cb.position::float8 as position, b.format_type, b.page_count
          from current_books cb join books b on b.book_id = cb.book_id
-         where cb.book_id = $1
+         where cb.book_id = $1 and cb.user_id = $2
          for update`,
-        [bookId]
+        [bookId, user.id]
       );
 
       if (cbRows.length > 0) {
@@ -88,14 +91,18 @@ export async function PATCH(
           );
         }
 
-        await client.query(`update current_books set position = $1 where book_id = $2`, [newPosition, bookId]);
+        await client.query(`update current_books set position = $1 where book_id = $2 and user_id = $3`, [
+          newPosition,
+          bookId,
+          user.id,
+        ]);
       }
     }
 
     const { rows } = await client.query(
-      `update daily_reading set pages = $1 where id = $2
+      `update daily_reading set pages = $1 where id = $2 and user_id = $3
        returning id, book_id, pages, to_char(date, 'YYYY-MM-DD') as date`,
-      [pages, idNum]
+      [pages, idNum, user.id]
     );
 
     await client.query("COMMIT");

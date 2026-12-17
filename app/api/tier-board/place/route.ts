@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { PoolClient } from "pg";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 import { computeCapacities } from "@/app/rankings/tiers/tierMath";
 import { ALL_TIERS, PLACEABLE_TIERS } from "@/app/rankings/tiers/types";
 import type { Capacities, PlaceableTier, TierId } from "@/app/rankings/tiers/types";
@@ -29,9 +30,10 @@ async function getTierBookIds(client: PoolClient, tier: TierId): Promise<number[
 // trip -- fetching all seven (not just the target tier's) is what lets the
 // capacity check below run them through computeCapacities together, which
 // is the only way its sum-never-falls-short guarantee actually holds.
-async function getSettings(client: PoolClient): Promise<{ fillCompleted: boolean; capacities: Capacities }> {
+async function getSettings(client: PoolClient, userId: string): Promise<{ fillCompleted: boolean; capacities: Capacities }> {
   const { rows } = await client.query<{ key: string; value: string }>(
-    `select key, value from app_settings where key like 'tier_%'`
+    `select key, value from app_settings where user_id = $1 and key like 'tier_%'`,
+    [userId]
   );
   const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   const capacities = {} as Capacities;
@@ -75,6 +77,8 @@ async function upsertOrder(client: PoolClient, tier: TierId, orderedBookIds: num
 // placements and every move afterward go through this exact same code
 // path, so there's only one place capacity/logging rules can drift.
 export async function POST(request: NextRequest) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
@@ -126,7 +130,7 @@ export async function POST(request: NextRequest) {
             .filter((id) => id !== bookId)
         : null;
 
-    const { fillCompleted, capacities } = await getSettings(client);
+    const { fillCompleted, capacities } = await getSettings(client, user.id);
     const enteringNewTier = fromTier !== toTier;
 
     if (PLACEABLE.has(toTier) && enteringNewTier && displaced_book_id == null) {

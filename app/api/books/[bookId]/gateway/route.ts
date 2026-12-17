@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 
 // Dedicated, minimal endpoint -- unlike the general PATCH /api/books/[bookId]
 // (which requires resending the whole book), this only ever touches the
@@ -12,6 +13,8 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ bookId: string }> }
 ) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const { bookId } = await params;
   const bookIdNum = Number(bookId);
   if (!Number.isInteger(bookIdNum)) {
@@ -49,7 +52,7 @@ export async function PATCH(
       `update books as b set
          gateway_book_id = $1, gateway_person = $2, gateway_source = $3, gateway_note = $4,
          gateway_checked_at = coalesce(b.gateway_checked_at, now())
-       where b.book_id = $5
+       where b.book_id = $5 and b.user_id = $6
        returning b.book_id, b.gateway_book_id, b.gateway_person, b.gateway_source, b.gateway_note,
          to_char(b.gateway_checked_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as gateway_checked_at`,
       [
@@ -58,6 +61,7 @@ export async function PATCH(
         typeof gateway_source === "string" ? gateway_source.trim() || null : null,
         typeof gateway_note === "string" ? gateway_note.trim() || null : null,
         bookIdNum,
+        user.id,
       ]
     );
     if (rows.length === 0) {
@@ -68,6 +72,10 @@ export async function PATCH(
     if (err && typeof err === "object" && "code" in err) {
       if (err.code === "P0001" && "message" in err && typeof err.message === "string") {
         return NextResponse.json({ error: err.message }, { status: 400 });
+      }
+      // Composite FK: the gateway book has to be one of this user's own.
+      if (err.code === "23503") {
+        return NextResponse.json({ error: "That gateway book wasn't found." }, { status: 400 });
       }
       if (err.code === "23514") {
         return NextResponse.json({ error: "That gateway combination isn't allowed." }, { status: 400 });

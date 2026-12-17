@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 import { resolveAuthorId } from "@/app/shared/resolveAuthorId";
 
 function isFiniteNumber(v: unknown): v is number {
@@ -10,6 +11,8 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const { id } = await params;
   const idNum = Number(id);
   if (!Number.isInteger(idNum)) {
@@ -98,8 +101,8 @@ export async function PATCH(
     await client.query("BEGIN");
 
     const { rows: existingRows } = await client.query<{ owned: boolean | null }>(
-      `select owned from tbr where id = $1 for update`,
-      [idNum]
+      `select owned from tbr where id = $1 and user_id = $2 for update`,
+      [idNum, user.id]
     );
     if (existingRows.length === 0) {
       await client.query("ROLLBACK");
@@ -128,7 +131,7 @@ export async function PATCH(
          gateway_book_id = $11, gateway_person = $12, gateway_source = $13, gateway_note = $14,
          gateway_checked_at = case when $15 then coalesce(t.gateway_checked_at, now()) else t.gateway_checked_at end,
          library_uni = $16, library_other = $17, author_id = $18
-       where t.id = $19
+       where t.id = $19 and t.user_id = $20
        returning t.id, t.title, t.author, t.genre, t.subgenre, t.word_count, t.page_count, t.owned_or_format,
          t.cover_url, t.owned, t.library_uni, t.library_other,
          to_char(t.created_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at,
@@ -136,9 +139,9 @@ export async function PATCH(
          to_char(t.unowned_added_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as unowned_added_at,
          t.gateway_book_id, t.gateway_person, t.gateway_source, t.gateway_note,
          to_char(t.gateway_checked_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as gateway_checked_at,
-         (select gb.title from books gb where gb.book_id = t.gateway_book_id) as gateway_book_title,
-         (select gb.author from books gb where gb.book_id = t.gateway_book_id) as gateway_book_author,
-         (select gb.cover_url from books gb where gb.book_id = t.gateway_book_id) as gateway_book_cover_url`,
+         (select gb.title from books gb where gb.book_id = t.gateway_book_id and gb.user_id = t.user_id) as gateway_book_title,
+         (select gb.author from books gb where gb.book_id = t.gateway_book_id and gb.user_id = t.user_id) as gateway_book_author,
+         (select gb.cover_url from books gb where gb.book_id = t.gateway_book_id and gb.user_id = t.user_id) as gateway_book_cover_url`,
       [
         title.trim(),
         authorVal,
@@ -159,6 +162,7 @@ export async function PATCH(
         libraryOtherVal,
         authorIdVal,
         idNum,
+        user.id,
       ]
     );
 
@@ -168,7 +172,11 @@ export async function PATCH(
     await client.query("ROLLBACK");
     if (err && typeof err === "object" && "code" in err) {
       if (err.code === "23503") {
-        return NextResponse.json({ error: "That genre doesn't exist in the genres table." }, { status: 400 });
+        const gateway = "constraint" in err && err.constraint === "tbr_gateway_book_owner_fkey";
+        return NextResponse.json(
+          { error: gateway ? "That gateway book wasn't found." : "That genre doesn't exist in the genres table." },
+          { status: 400 }
+        );
       }
       if (err.code === "23505") {
         return NextResponse.json({ error: "A TBR entry with this title already exists." }, { status: 400 });
@@ -188,13 +196,15 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const { id } = await params;
   const idNum = Number(id);
   if (!Number.isInteger(idNum)) {
     return NextResponse.json({ error: "Invalid id" }, { status: 400 });
   }
 
-  const { rowCount } = await pool.query(`delete from tbr where id = $1`, [idNum]);
+  const { rowCount } = await pool.query(`delete from tbr where id = $1 and user_id = $2`, [idNum, user.id]);
   if (rowCount === 0) {
     return NextResponse.json({ error: "Entry not found" }, { status: 404 });
   }

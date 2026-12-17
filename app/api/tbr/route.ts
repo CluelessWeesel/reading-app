@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 import { resolveAuthorId } from "@/app/shared/resolveAuthorId";
 
 function isFiniteNumber(v: unknown): v is number {
@@ -9,16 +10,22 @@ function isFiniteNumber(v: unknown): v is number {
 // Lets any page (not just /tbr's own server-fetched data) search TBR
 // entries -- used by the "start a book" flow's TBR search.
 export async function GET() {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const { rows } = await pool.query(
     `select id, title, author, owned_or_format, subgenre, genre, word_count, page_count, cover_url, owned,
             to_char(created_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at
      from tbr
-     order by title asc`
+     where user_id = $1
+     order by title asc`,
+    [user.id]
   );
   return NextResponse.json(rows);
 }
 
 export async function POST(request: NextRequest) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
@@ -105,10 +112,10 @@ export async function POST(request: NextRequest) {
     const authorIdVal = await resolveAuthorId(pool, authorVal);
 
     const { rows } = await pool.query(
-      `insert into tbr as t (title, author, author_id, genre, subgenre, word_count, page_count, owned_or_format, owned,
+      `insert into tbr as t (user_id, title, author, author_id, genre, subgenre, word_count, page_count, owned_or_format, owned,
          owned_added_at, unowned_added_at, gateway_book_id, gateway_person, gateway_source, gateway_note,
          gateway_checked_at, library_uni, library_other)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+       values ($17, $1, $2, $3, $4, $5, $6, $7, $8, $9,
          case when $9 = true then now() else null end,
          case when $9 = false then now() else null end,
          $10, $11, $12, $13, case when $14 then now() else null end, $15, $16)
@@ -119,9 +126,9 @@ export async function POST(request: NextRequest) {
          to_char(t.unowned_added_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as unowned_added_at,
          t.gateway_book_id, t.gateway_person, t.gateway_source, t.gateway_note,
          to_char(t.gateway_checked_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as gateway_checked_at,
-         (select gb.title from books gb where gb.book_id = t.gateway_book_id) as gateway_book_title,
-         (select gb.author from books gb where gb.book_id = t.gateway_book_id) as gateway_book_author,
-         (select gb.cover_url from books gb where gb.book_id = t.gateway_book_id) as gateway_book_cover_url`,
+         (select gb.title from books gb where gb.book_id = t.gateway_book_id and gb.user_id = t.user_id) as gateway_book_title,
+         (select gb.author from books gb where gb.book_id = t.gateway_book_id and gb.user_id = t.user_id) as gateway_book_author,
+         (select gb.cover_url from books gb where gb.book_id = t.gateway_book_id and gb.user_id = t.user_id) as gateway_book_cover_url`,
       [
         title.trim(),
         authorVal,
@@ -139,13 +146,18 @@ export async function POST(request: NextRequest) {
         gatewayTouched,
         libraryUniVal,
         libraryOtherVal,
+        user.id,
       ]
     );
     return NextResponse.json(rows[0], { status: 201 });
   } catch (err) {
     if (err && typeof err === "object" && "code" in err) {
       if (err.code === "23503") {
-        return NextResponse.json({ error: "That genre doesn't exist in the genres table." }, { status: 400 });
+        const gateway = "constraint" in err && err.constraint === "tbr_gateway_book_owner_fkey";
+        return NextResponse.json(
+          { error: gateway ? "That gateway book wasn't found." : "That genre doesn't exist in the genres table." },
+          { status: 400 }
+        );
       }
       if (err.code === "23505") {
         return NextResponse.json({ error: "A TBR entry with this title already exists." }, { status: 400 });

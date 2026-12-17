@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { pool } from "@/lib/db";
+import { requireUserId } from "@/lib/auth";
 import { fraunces } from "@/app/shared/fonts";
 import { getCategories, getWeeselRows } from "@/app/weesels/data";
 import { categoryNameOf, creditedNarratorId } from "@/app/weesels/weeselMath";
@@ -27,7 +28,7 @@ async function getNarrator(id: number): Promise<{ id: number; name: string; phot
 
 // Mirrors authors/[id]'s getAuthorBooks, but joined through book_narrators
 // (many-to-many) instead of a single books.author_id FK.
-async function getNarratorBooks(narratorId: number): Promise<AuthorBook[]> {
+async function getNarratorBooks(userId: string, narratorId: number): Promise<AuthorBook[]> {
   const { rows } = await pool.query<AuthorBook>(
     `select b.book_id, b.title, b.cover_url, b.score::float8 as score, b.year_read, b.year_released,
             b.word_count::float8 as word_count, b.page_count,
@@ -36,22 +37,24 @@ async function getNarratorBooks(narratorId: number): Promise<AuthorBook[]> {
             to_char(b.date_finished, 'YYYY-MM-DD') as date_finished
      from books b
      join book_narrators bn on bn.book_id = b.book_id
-     where bn.narrator_id = $1 and b.date_finished is not null
+     where b.user_id = $2 and bn.narrator_id = $1 and b.date_finished is not null
      order by b.date_finished asc`,
-    [narratorId]
+    [narratorId, userId]
   );
   return rows;
 }
 
-async function getRankings(bookIds: number[]): Promise<Record<number, RankingInfo>> {
+async function getRankings(userId: string, bookIds: number[]): Promise<Record<number, RankingInfo>> {
   if (bookIds.length === 0) return {};
   const { rows } = await pool.query<{ book_id: number; rank: number; year: number; total: number }>(
     `select br.book_id, br.rank, br.year, cnt.total
      from book_rankings br
-     join (select list_id, count(*)::int as total from book_rankings group by list_id) cnt
+     join (select r.list_id, count(*)::int as total
+           from book_rankings r join books rb on rb.book_id = r.book_id
+           where rb.user_id = $2 group by r.list_id) cnt
        on cnt.list_id = br.list_id
      where br.book_id = any($1)`,
-    [bookIds]
+    [bookIds, userId]
   );
   const map: Record<number, RankingInfo> = {};
   for (const r of rows) map[r.book_id] = { rank: r.rank, year: r.year, total: r.total };
@@ -83,22 +86,24 @@ async function getWeesels(narratorId: number): Promise<WeeselRow[]> {
     .map((r) => ({ year: r.year, category: categoryNameOf(r, categoriesById), result: r.result }));
 }
 
-async function getRankByPages(narratorId: number, totalPages: number): Promise<{ rank: number | null; totalNarrators: number }> {
+async function getRankByPages(userId: string, narratorId: number, totalPages: number): Promise<{ rank: number | null; totalNarrators: number }> {
   const { rows } = await pool.query<{ id: number; total_pages: number }>(
     `select n.id::int as id, coalesce(sum(b.page_count), 0)::int as total_pages
      from narrators n
-     left join book_narrators bn on bn.narrator_id = n.id
+     join book_narrators bn on bn.narrator_id = n.id and bn.user_id = $1
      left join books b on b.book_id = bn.book_id and b.date_finished is not null
-     group by n.id`
+     group by n.id`,
+    [userId]
   );
   const sorted = [...rows].sort((a, b) => b.total_pages - a.total_pages);
   const rank = totalPages > 0 ? sorted.findIndex((r) => r.id === narratorId) + 1 : null;
   return { rank: rank && rank > 0 ? rank : null, totalNarrators: rows.length };
 }
 
-async function getGrandTotalPages(): Promise<number> {
+async function getGrandTotalPages(userId: string): Promise<number> {
   const { rows } = await pool.query<{ total: number }>(
-    `select coalesce(sum(page_count), 0)::int as total from books where date_finished is not null`
+    `select coalesce(sum(page_count), 0)::int as total from books where user_id = $1 and date_finished is not null`,
+    [userId]
   );
   return rows[0].total;
 }
@@ -111,14 +116,15 @@ export default async function NarratorDetailPage({ params }: { params: Promise<{
   const narrator = await getNarrator(narratorId);
   if (!narrator) notFound();
 
-  const books = await getNarratorBooks(narratorId);
+  const userId = await requireUserId();
+  const books = await getNarratorBooks(userId, narratorId);
   const bookIds = books.map((b) => b.book_id);
 
   const [rankings, promptAnswers, weesels, grandTotalPages] = await Promise.all([
-    getRankings(bookIds),
+    getRankings(userId, bookIds),
     getPromptAnswers(bookIds),
     getWeesels(narratorId),
-    getGrandTotalPages(),
+    getGrandTotalPages(userId),
   ]);
 
   const totalPages = books.reduce((sum, b) => sum + b.page_count, 0);
@@ -130,7 +136,7 @@ export default async function NarratorDetailPage({ params }: { params: Promise<{
   const latestRead = finishedDates[finishedDates.length - 1] ?? null;
   const hoursInYourEars = totalWords > 0 ? totalWords / WORDS_PER_HOUR : null;
 
-  const { rank: rankByPages, totalNarrators } = await getRankByPages(narratorId, totalPages);
+  const { rank: rankByPages, totalNarrators } = await getRankByPages(userId, narratorId, totalPages);
   const percentileByPages =
     rankByPages != null && totalNarrators > 1 ? 1 - (rankByPages - 1) / (totalNarrators - 1) : null;
   const percentOfEverything = grandTotalPages > 0 ? (totalPages / grandTotalPages) * 100 : null;

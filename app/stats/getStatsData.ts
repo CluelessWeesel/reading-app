@@ -7,14 +7,14 @@ import type { BookSummary, DailyRow, FormatDailyRow, Goal, SeriesParent, TbrEntr
 export const START_DATE = "2023-01-01";
 export const YEARS = [2023, 2024, 2025, 2026];
 
-async function getDailyRows(today: string): Promise<DailyRow[]> {
+async function getDailyRows(userId: string, today: string): Promise<DailyRow[]> {
   const { rows } = await pool.query<DailyRow>(
     `select to_char(date, 'YYYY-MM-DD') as date, sum(pages)::int as pages
      from daily_reading
-     where date between $1 and $2
+     where user_id = $3 and date between $1 and $2
      group by date
      order by date asc`,
-    [START_DATE, today]
+    [START_DATE, today, userId]
   );
   return rows;
 }
@@ -22,19 +22,19 @@ async function getDailyRows(today: string): Promise<DailyRow[]> {
 // Only rows written through the /log flow carry a book_id (see migration
 // 0008) -- that's what makes a physical-vs-audio split possible at all,
 // since the format lives on the book, not the daily_reading row itself.
-async function getFormatDailyRows(today: string): Promise<FormatDailyRow[]> {
+async function getFormatDailyRows(userId: string, today: string): Promise<FormatDailyRow[]> {
   const { rows } = await pool.query<FormatDailyRow>(
     `select to_char(dr.date, 'YYYY-MM-DD') as date, dr.pages, b.format_type, dr.book_id
      from daily_reading dr
      join books b on b.book_id = dr.book_id
-     where dr.book_id is not null and dr.date between $1 and $2
+     where dr.user_id = $3 and dr.book_id is not null and dr.date between $1 and $2
      order by dr.date asc`,
-    [START_DATE, today]
+    [START_DATE, today, userId]
   );
   return rows;
 }
 
-async function getBooks(): Promise<Omit<BookSummary, "percentile" | "ratingsCount" | "promptAnswersCount">[]> {
+async function getBooks(userId: string): Promise<Omit<BookSummary, "percentile" | "ratingsCount" | "promptAnswersCount">[]> {
   const { rows } = await pool.query<Omit<BookSummary, "percentile" | "ratingsCount" | "promptAnswersCount">>(
     `select book_id, title, cover_url, year_read, author, author_id::int as author_id, series, genre, subgenre, narrator,
             year_released, page_count, format_type, format_raw, review, indie,
@@ -42,17 +42,27 @@ async function getBooks(): Promise<Omit<BookSummary, "percentile" | "ratingsCoun
             avg_pages_per_day::float8 as avg_pages_per_day,
             to_char(date_started, 'YYYY-MM-DD') as date_started,
             to_char(date_finished, 'YYYY-MM-DD') as date_finished
-     from books`
+     from books
+     where user_id = $1`,
+    [userId]
   );
   return rows;
 }
 
 // For "The Ghost" -- the highest-rated book with no review, no radar
 // ratings, and no card-prompt answers (most loved, least documented).
-async function getDocumentationCounts(): Promise<{ ratings: Map<number, number>; prompts: Map<number, number> }> {
+async function getDocumentationCounts(userId: string): Promise<{ ratings: Map<number, number>; prompts: Map<number, number> }> {
   const [ratingsRes, promptsRes] = await Promise.all([
-    pool.query<{ book_id: number; n: number }>(`select book_id, count(*)::int as n from book_ratings group by book_id`),
-    pool.query<{ book_id: number; n: number }>(`select book_id, count(*)::int as n from prompt_answers group by book_id`),
+    pool.query<{ book_id: number; n: number }>(
+      `select r.book_id, count(*)::int as n from book_ratings r join books b on b.book_id = r.book_id
+       where b.user_id = $1 group by r.book_id`,
+      [userId]
+    ),
+    pool.query<{ book_id: number; n: number }>(
+      `select pa.book_id, count(*)::int as n from prompt_answers pa join books b on b.book_id = pa.book_id
+       where b.user_id = $1 group by pa.book_id`,
+      [userId]
+    ),
   ]);
   return {
     ratings: new Map(ratingsRes.rows.map((r) => [r.book_id, r.n])),
@@ -60,13 +70,15 @@ async function getDocumentationCounts(): Promise<{ ratings: Map<number, number>;
   };
 }
 
-async function getTbrEntries(): Promise<TbrEntry[]> {
-  const { rows } = await pool.query<TbrEntry>(`select title, author, word_count from tbr`);
+async function getTbrEntries(userId: string): Promise<TbrEntry[]> {
+  const { rows } = await pool.query<TbrEntry>(`select title, author, word_count from tbr where user_id = $1`, [userId]);
   return rows;
 }
 
-async function getAppSettings(): Promise<Record<string, string>> {
-  const { rows } = await pool.query<{ key: string; value: string }>(`select key, value from app_settings`);
+async function getAppSettings(userId: string): Promise<Record<string, string>> {
+  const { rows } = await pool.query<{ key: string; value: string }>(`select key, value from app_settings where user_id = $1`, [
+    userId,
+  ]);
   return Object.fromEntries(rows.map((r) => [r.key, r.value]));
 }
 
@@ -74,13 +86,17 @@ async function getAppSettings(): Promise<Record<string, string>> {
 // list -- comparable across years unlike a raw rank number, since it
 // accounts for how many books that year actually had. Same formula as the
 // dossier page's rank-color gradient (see app/books/[id]/rankColor.ts).
-async function getPercentiles(): Promise<Map<number, number>> {
+async function getPercentiles(userId: string): Promise<Map<number, number>> {
   const { rows } = await pool.query<{ book_id: number; rank: number; total: number }>(
     `select br.book_id, br.rank, cnt.total
      from book_rankings br
-     join (select list_id, count(*)::int as total from book_rankings group by list_id) cnt
+     join books b on b.book_id = br.book_id
+     join (select r.list_id, count(*)::int as total
+           from book_rankings r join books rb on rb.book_id = r.book_id
+           where rb.user_id = $1 group by r.list_id) cnt
        on cnt.list_id = br.list_id
-     where br.book_id is not null`
+     where b.user_id = $1`,
+    [userId]
   );
   const map = new Map<number, number>();
   for (const r of rows) {
@@ -90,8 +106,10 @@ async function getPercentiles(): Promise<Map<number, number>> {
   return map;
 }
 
-async function getGoals(): Promise<Goal[]> {
-  const { rows } = await pool.query<Goal>(`select year, pages_goal from reading_goals order by year asc`);
+async function getGoals(userId: string): Promise<Goal[]> {
+  const { rows } = await pool.query<Goal>(`select year, pages_goal from reading_goals where user_id = $1 order by year asc`, [
+    userId,
+  ]);
   return rows;
 }
 
@@ -119,22 +137,22 @@ export type StatsData = {
   years: number[];
 };
 
-export async function getStatsData(): Promise<StatsData> {
+export async function getStatsData(userId: string): Promise<StatsData> {
   const today = todayLocalIso();
   const currentYear = Number(today.slice(0, 4));
 
   const [dailyRows, formatDailyRows, bookRows, goals, seriesParents, percentiles, allGenres, docCounts, tbrEntries, appSettings] =
     await Promise.all([
-      getDailyRows(today),
-      getFormatDailyRows(today),
-      getBooks(),
-      getGoals(),
+      getDailyRows(userId, today),
+      getFormatDailyRows(userId, today),
+      getBooks(userId),
+      getGoals(userId),
       getSeriesParents(),
-      getPercentiles(),
+      getPercentiles(userId),
       getAllGenres(),
-      getDocumentationCounts(),
-      getTbrEntries(),
-      getAppSettings(),
+      getDocumentationCounts(userId),
+      getTbrEntries(userId),
+      getAppSettings(userId),
     ]);
 
   const books: BookSummary[] = bookRows.map((b) => ({

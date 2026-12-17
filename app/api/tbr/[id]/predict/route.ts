@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 
 function isFiniteNumber(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
@@ -15,6 +16,8 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const { id } = await params;
   const idNum = Number(id);
   if (!Number.isInteger(idNum)) {
@@ -36,10 +39,10 @@ export async function PATCH(
 
   const { rows } = await pool.query(
     `update tbr set predicted_score = $1, predicted_margin = $2, predicted_at = now()
-     where id = $3
+     where id = $3 and user_id = $4
      returning id, predicted_score::float8 as predicted_score, predicted_margin::float8 as predicted_margin,
        to_char(predicted_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as predicted_at`,
-    [predicted_score, predicted_margin, idNum]
+    [predicted_score, predicted_margin, idNum, user.id]
   );
   if (rows.length === 0) {
     return NextResponse.json({ error: "Entry not found" }, { status: 404 });

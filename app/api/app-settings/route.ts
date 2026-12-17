@@ -1,12 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 
 export async function GET() {
-  const { rows } = await pool.query<{ key: string; value: string }>(`select key, value from app_settings`);
+  const { user, error } = await requireUser();
+  if (error) return error;
+  const { rows } = await pool.query<{ key: string; value: string }>(`select key, value from app_settings where user_id = $1`, [
+    user.id,
+  ]);
   return NextResponse.json({ settings: rows });
 }
 
 export async function PUT(request: NextRequest) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
@@ -20,9 +27,9 @@ export async function PUT(request: NextRequest) {
   }
 
   await pool.query(
-    `insert into app_settings (key, value) values ($1, $2)
-     on conflict (key) do update set value = excluded.value`,
-    [key.trim(), value]
+    `insert into app_settings (user_id, key, value) values ($1, $2, $3)
+     on conflict (user_id, key) do update set value = excluded.value`,
+    [user.id, key.trim(), value]
   );
 
   return NextResponse.json({ key: key.trim(), value });

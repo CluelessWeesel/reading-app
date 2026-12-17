@@ -18,8 +18,11 @@
 // Clay" book_id 109 vs 228.)
 //
 // Usage:
-//   npm run goodreads:sync            -- dry run, prints the report, no writes
-//   npm run goodreads:sync -- --write  -- applies everything in one transaction
+//   npm run goodreads:sync -- --user=you@example.com            -- dry run, prints the report, no writes
+//   npm run goodreads:sync -- --user=you@example.com --write    -- applies everything in one transaction
+//
+// --user picks whose library the export is matched against (and who owns
+// any new TBR rows it creates).
 //
 // Re-running after --write is safe: matched books/tbr rows that are already
 // filled in no longer show up as candidates.
@@ -28,6 +31,7 @@ import { config } from "dotenv";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Pool } from "pg";
+import { scriptUserId } from "./lib/scriptUser";
 import { normalizeTitle } from "./lib/normalizeTitle";
 
 config({ path: path.join(process.cwd(), ".env.local") });
@@ -268,6 +272,7 @@ function group<T>(items: T[], keyFn: (item: T) => string): Map<string, T[]> {
 }
 
 async function main() {
+  const userId = await scriptUserId(pool);
   const csvText = readFileSync(CSV_PATH, "utf8");
   const rows = parseCsv(csvText) as unknown as GoodreadsRow[];
 
@@ -275,9 +280,10 @@ async function main() {
     `select book_id, title, author,
             to_char(date_finished, 'YYYY-MM-DD') as date_finished, review
      from books
-     where status is distinct from 'reading'`
+     where user_id = $1 and status is distinct from 'reading'`,
+    [userId]
   );
-  const { rows: tbrRows } = await pool.query<DbTbr>(`select id, title, author, owned from tbr`);
+  const { rows: tbrRows } = await pool.query<DbTbr>(`select id, title, author, owned from tbr where user_id = $1`, [userId]);
 
   const booksByNorm = group(books, (b) => normalizeTitle(b.title));
   const tbrByNorm = group(tbrRows, (t) => normalizeTitle(t.title));
@@ -629,8 +635,8 @@ async function main() {
     }
     for (const r of newRows) {
       await client.query(
-        `insert into tbr (title, author, owned, page_count) values ($1, $2, $3, $4)`,
-        [r.title, r.author, r.owned, r.page_count]
+        `insert into tbr (user_id, title, author, owned, page_count) values ($1, $2, $3, $4, $5)`,
+        [userId, r.title, r.author, r.owned, r.page_count]
       );
     }
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 import { computePagesDelta, maxPosition } from "@/app/shared/positionMath";
 
 function isFiniteNumber(v: unknown): v is number {
@@ -9,6 +10,8 @@ function isFiniteNumber(v: unknown): v is number {
 type EntryResult = { book_id: number; ok: boolean; error?: string; days_written?: number };
 
 export async function POST(request: NextRequest) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const body = await request.json().catch(() => null);
   if (
     !body ||
@@ -51,9 +54,9 @@ export async function POST(request: NextRequest) {
         `select cb.position::float8 as position, b.format_type, b.page_count,
                 to_char(b.date_started, 'YYYY-MM-DD') as date_started
          from current_books cb join books b on b.book_id = cb.book_id
-         where cb.book_id = $1
+         where cb.book_id = $1 and cb.user_id = $2
          for update`,
-        [bookId]
+        [bookId, user.id]
       );
       if (cbRows.length === 0) {
         await client.query("ROLLBACK");
@@ -64,8 +67,8 @@ export async function POST(request: NextRequest) {
         cbRows[0];
 
       const { rows: lastLogRows } = await client.query(
-        `select to_char(max(date), 'YYYY-MM-DD') as last_date from daily_reading where book_id = $1`,
-        [bookId]
+        `select to_char(max(date), 'YYYY-MM-DD') as last_date from daily_reading where book_id = $1 and user_id = $2`,
+        [bookId, user.id]
       );
       const lastLogDate: string | null = lastLogRows[0]?.last_date ?? null;
 
@@ -140,15 +143,16 @@ export async function POST(request: NextRequest) {
 
       for (const day of daysToWrite) {
         await client.query(
-          `insert into daily_reading (date, book_id, pages)
-           values ($1, $2, $3)
+          `insert into daily_reading (user_id, date, book_id, pages)
+           values ($1, $2, $3, $4)
            on conflict (date, book_id) do update set pages = excluded.pages`,
-          [day.date, bookId, day.pages]
+          [user.id, day.date, bookId, day.pages]
         );
       }
-      await client.query(`update current_books set position = $1 where book_id = $2`, [
+      await client.query(`update current_books set position = $1 where book_id = $2 and user_id = $3`, [
         newPosition,
         bookId,
+        user.id,
       ]);
 
       await client.query("COMMIT");

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 import { computeAvgPagesPerDay } from "@/app/shared/avgPagesPerDay";
 import { daysBetweenInclusive, todayLocalIso } from "@/app/shared/isoDate";
 
@@ -16,6 +17,8 @@ export async function POST(
   _request: NextRequest,
   { params }: { params: Promise<{ bookId: string }> }
 ) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const { bookId } = await params;
   const bookIdNum = Number(bookId);
   if (!Number.isInteger(bookIdNum)) {
@@ -30,8 +33,8 @@ export async function POST(
       `select to_char(coalesce(date_finished, $2::date), 'YYYY-MM-DD') as date_finished,
               to_char(date_started, 'YYYY-MM-DD') as date_started,
               word_count::float8 as word_count
-       from books where book_id = $1 for update`,
-      [bookIdNum, todayLocalIso()]
+       from books where book_id = $1 and user_id = $3 for update`,
+      [bookIdNum, todayLocalIso(), user.id]
     );
     if (bookRows.length === 0) {
       await client.query("ROLLBACK");
@@ -46,15 +49,15 @@ export async function POST(
     const avgPagesPerDay = computeAvgPagesPerDay(wordCount, daysTaken);
 
     await client.query(
-      `update books set status = 'read', year_read = $1, date_finished = $2, avg_pages_per_day = $3 where book_id = $4`,
-      [yearRead, dateFinished, avgPagesPerDay, bookIdNum]
+      `update books set status = 'read', year_read = $1, date_finished = $2, avg_pages_per_day = $3 where book_id = $4 and user_id = $5`,
+      [yearRead, dateFinished, avgPagesPerDay, bookIdNum, user.id]
     );
-    await client.query(`delete from current_books where book_id = $1`, [bookIdNum]);
+    await client.query(`delete from current_books where book_id = $1 and user_id = $2`, [bookIdNum, user.id]);
 
     const { rows: totalRows } = await client.query(
       `select count(*)::int as books, coalesce(sum(page_count), 0)::int as pages
-       from books where year_read = $1`,
-      [yearRead]
+       from books where year_read = $1 and user_id = $2`,
+      [yearRead, user.id]
     );
 
     // Tier board: once the opening fill has placed every pre-existing book,
@@ -62,12 +65,16 @@ export async function POST(
     // book instead just joins the fill's own unfilled-books queue. Gated on
     // the server's own setting, same reasoning as /api/tier-board/place.
     const { rows: fillRows } = await client.query(
-      `select value from app_settings where key = 'tier_fill_completed'`
+      `select value from app_settings where user_id = $1 and key = 'tier_fill_completed'`,
+      [user.id]
     );
     let addedToHolding = false;
     if (fillRows[0]?.value === "true") {
       const { rows: holdingRows } = await client.query(
-        `select coalesce(max(position), -1) + 1 as next_position from book_tiers where tier = 'holding'`
+        `select coalesce(max(bt.position), -1) + 1 as next_position
+         from book_tiers bt join books b on b.book_id = bt.book_id
+         where bt.tier = 'holding' and b.user_id = $1`,
+        [user.id]
       );
       // on conflict do nothing guards a book that somehow already has a
       // tier row (a re-finish, say) -- only log/report the drop if the

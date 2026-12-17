@@ -1,10 +1,11 @@
+import { requireUserId } from "@/lib/auth";
 import { getStatsData } from "../getStatsData";
 import { CompareView } from "./CompareView";
 
 export const dynamic = "force-dynamic";
 
 export default async function ComparePage() {
-  const data = await getStatsData();
+  const data = await getStatsData(await requireUserId());
 
   return (
     <CompareView

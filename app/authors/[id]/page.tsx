@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { pool } from "@/lib/db";
+import { requireUserId } from "@/lib/auth";
 import { fraunces } from "@/app/shared/fonts";
 import { getCategories, getWeeselRows } from "@/app/weesels/data";
 import { categoryNameOf, creditedAuthorId } from "@/app/weesels/weeselMath";
@@ -22,7 +23,7 @@ async function getAuthor(id: number): Promise<{ id: number; name: string; photo_
   return rows[0] ?? null;
 }
 
-async function getAuthorBooks(authorId: number): Promise<AuthorBook[]> {
+async function getAuthorBooks(userId: string, authorId: number): Promise<AuthorBook[]> {
   const { rows } = await pool.query<AuthorBook>(
     `select book_id, title, cover_url, score::float8 as score, year_read, year_released,
             word_count::float8 as word_count, page_count,
@@ -30,22 +31,24 @@ async function getAuthorBooks(authorId: number): Promise<AuthorBook[]> {
             to_char(date_started, 'YYYY-MM-DD') as date_started,
             to_char(date_finished, 'YYYY-MM-DD') as date_finished
      from books
-     where author_id = $1 and date_finished is not null
+     where user_id = $2 and author_id = $1 and date_finished is not null
      order by date_finished asc`,
-    [authorId]
+    [authorId, userId]
   );
   return rows;
 }
 
-async function getRankings(bookIds: number[]): Promise<Record<number, RankingInfo>> {
+async function getRankings(userId: string, bookIds: number[]): Promise<Record<number, RankingInfo>> {
   if (bookIds.length === 0) return {};
   const { rows } = await pool.query<{ book_id: number; rank: number; year: number; total: number }>(
     `select br.book_id, br.rank, br.year, cnt.total
      from book_rankings br
-     join (select list_id, count(*)::int as total from book_rankings group by list_id) cnt
+     join (select r.list_id, count(*)::int as total
+             from book_rankings r join books rb on rb.book_id = r.book_id
+             where rb.user_id = $2 group by r.list_id) cnt
        on cnt.list_id = br.list_id
      where br.book_id = any($1)`,
-    [bookIds]
+    [bookIds, userId]
   );
   const map: Record<number, RankingInfo> = {};
   for (const r of rows) map[r.book_id] = { rank: r.rank, year: r.year, total: r.total };
@@ -66,10 +69,10 @@ async function getPromptAnswers(bookIds: number[]): Promise<PromptAnswer[]> {
   return rows;
 }
 
-async function getQueued(authorId: number): Promise<QueuedEntry[]> {
+async function getQueued(userId: string, authorId: number): Promise<QueuedEntry[]> {
   const { rows } = await pool.query<QueuedEntry>(
-    `select id, title, cover_url, word_count from tbr where author_id = $1 order by title asc`,
-    [authorId]
+    `select id, title, cover_url, word_count from tbr where user_id = $2 and author_id = $1 order by title asc`,
+    [authorId, userId]
   );
   return rows;
 }
@@ -87,13 +90,14 @@ async function getWeesels(authorId: number): Promise<WeeselRow[]> {
     .map((r) => ({ year: r.year, category: categoryNameOf(r, categoriesById), result: r.result }));
 }
 
-async function getRankByPages(authorId: number, totalPages: number): Promise<{ rank: number | null; totalAuthors: number }> {
+async function getRankByPages(userId: string, authorId: number, totalPages: number): Promise<{ rank: number | null; totalAuthors: number }> {
   const { rows } = await pool.query<{ id: number; total_pages: number }>(
     `select a.id::int as id, coalesce(sum(b.page_count), 0)::int as total_pages
      from authors a
-     join books b on b.author_id = a.id and b.date_finished is not null
+     join books b on b.author_id = a.id and b.user_id = $1 and b.date_finished is not null
      group by a.id
-     having count(b.book_id) > 0`
+     having count(b.book_id) > 0`,
+    [userId]
   );
   const sorted = [...rows].sort((a, b) => b.total_pages - a.total_pages);
   const rank = totalPages > 0 ? sorted.findIndex((r) => r.id === authorId) + 1 : null;
@@ -108,22 +112,26 @@ async function getRankByPages(authorId: number, totalPages: number): Promise<{ r
 // over books that actually have a rank -- a book with no rank yet doesn't
 // count against an author here, same reasoning as the stats leaderboard's
 // Consistency metric.
-async function getRankByScore(authorId: number, avgScore: number | null): Promise<{ rank: number | null; totalAuthors: number }> {
+async function getRankByScore(userId: string, authorId: number, avgScore: number | null): Promise<{ rank: number | null; totalAuthors: number }> {
   const [scoreRows, percentileRows] = await Promise.all([
     pool.query<{ id: number; avg_score: number }>(
       `select a.id::int as id, avg(b.score)::float8 as avg_score
        from authors a
-       join books b on b.author_id = a.id and b.date_finished is not null
+       join books b on b.author_id = a.id and b.user_id = $1 and b.date_finished is not null
        group by a.id
-       having avg(b.score) is not null`
+       having avg(b.score) is not null`,
+      [userId]
     ),
     pool.query<{ author_id: number; rank: number; total: number }>(
       `select b.author_id::int as author_id, br.rank, cnt.total
        from books b
        join book_rankings br on br.book_id = b.book_id
-       join (select list_id, count(*)::int as total from book_rankings group by list_id) cnt
+       join (select r.list_id, count(*)::int as total
+             from book_rankings r join books rb on rb.book_id = r.book_id
+             where rb.user_id = $1 group by r.list_id) cnt
          on cnt.list_id = br.list_id
-       where b.author_id is not null`
+       where b.user_id = $1 and b.author_id is not null`,
+      [userId]
     ),
   ]);
 
@@ -147,9 +155,10 @@ async function getRankByScore(authorId: number, avgScore: number | null): Promis
   return { rank: rank && rank > 0 ? rank : null, totalAuthors: scoreRows.rows.length };
 }
 
-async function getGrandTotalPages(): Promise<number> {
+async function getGrandTotalPages(userId: string): Promise<number> {
   const { rows } = await pool.query<{ total: number }>(
-    `select coalesce(sum(page_count), 0)::int as total from books where date_finished is not null`
+    `select coalesce(sum(page_count), 0)::int as total from books where user_id = $1 and date_finished is not null`,
+    [userId]
   );
   return rows[0].total;
 }
@@ -162,15 +171,16 @@ export default async function AuthorDetailPage({ params }: { params: Promise<{ i
   const author = await getAuthor(authorId);
   if (!author) notFound();
 
-  const books = await getAuthorBooks(authorId);
+  const userId = await requireUserId();
+  const books = await getAuthorBooks(userId, authorId);
   const bookIds = books.map((b) => b.book_id);
 
   const [rankings, promptAnswers, queued, weesels, grandTotalPages] = await Promise.all([
-    getRankings(bookIds),
+    getRankings(userId, bookIds),
     getPromptAnswers(bookIds),
-    getQueued(authorId),
+    getQueued(userId, authorId),
     getWeesels(authorId),
-    getGrandTotalPages(),
+    getGrandTotalPages(userId),
   ]);
 
   const totalPages = books.reduce((sum, b) => sum + b.page_count, 0);
@@ -181,8 +191,8 @@ export default async function AuthorDetailPage({ params }: { params: Promise<{ i
   const firstRead = finishedDates[0] ?? null;
   const latestRead = finishedDates[finishedDates.length - 1] ?? null;
 
-  const { rank: rankByPages, totalAuthors } = await getRankByPages(authorId, totalPages);
-  const { rank: rankByScore, totalAuthors: totalAuthorsByScore } = await getRankByScore(authorId, avgScore);
+  const { rank: rankByPages, totalAuthors } = await getRankByPages(userId, authorId, totalPages);
+  const { rank: rankByScore, totalAuthors: totalAuthorsByScore } = await getRankByScore(userId, authorId, avgScore);
   // Same percentile convention as the series/year-context stats elsewhere
   // (rankColor.ts): 1st of N is the 100th percentile, last is the 0th.
   const percentileByPages =

@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 
 export async function GET() {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const { rows } = await pool.query(
     `select
        cb.book_id, cb.position::float8 as position,
@@ -18,7 +21,9 @@ export async function GET() {
        to_char(b.date_finished, 'YYYY-MM-DD') as date_finished
      from current_books cb
      join books b on b.book_id = cb.book_id
-     order by cb.id asc`
+     where cb.user_id = $1
+     order by cb.id asc`,
+    [user.id]
   );
   return NextResponse.json(rows);
 }

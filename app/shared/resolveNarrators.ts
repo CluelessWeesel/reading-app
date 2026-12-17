@@ -21,11 +21,17 @@ function splitNarrators(raw: string): string[] {
 // its narrator's own page -- until someone noticed and re-ran it. Re-derives
 // the full link set from the current text every save, so a narrator typo
 // fix or an edit from one narrator to another self-heals instead of leaving
-// a stale link behind.
-export async function resolveNarrators(client: Pool | PoolClient, bookId: number, narratorText: string | null): Promise<void> {
+// a stale link behind. Narrators themselves are shared; the book-to-narrator
+// link belongs to the book's owner.
+export async function resolveNarrators(
+  client: Pool | PoolClient,
+  userId: string,
+  bookId: number,
+  narratorText: string | null
+): Promise<void> {
   const names = narratorText ? splitNarrators(narratorText) : [];
 
-  await client.query(`delete from book_narrators where book_id = $1`, [bookId]);
+  await client.query(`delete from book_narrators where book_id = $1 and user_id = $2`, [bookId, userId]);
   if (names.length === 0) return;
 
   for (const name of names) {
@@ -38,8 +44,8 @@ export async function resolveNarrators(client: Pool | PoolClient, bookId: number
     const narratorId = rows[0]?.id;
     if (narratorId == null) continue;
     await client.query(
-      `insert into book_narrators (book_id, narrator_id) values ($1, $2) on conflict do nothing`,
-      [bookId, narratorId]
+      `insert into book_narrators (user_id, book_id, narrator_id) values ($1, $2, $3) on conflict do nothing`,
+      [userId, bookId, narratorId]
     );
   }
 }

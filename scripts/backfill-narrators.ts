@@ -45,11 +45,12 @@ function splitNarrators(raw: string): string[] {
 }
 
 async function main() {
-  const { rows: bookRows } = await pool.query<{ book_id: number; narrator: string }>(
-    `select book_id, narrator from books where narrator is not null and trim(narrator) != ''`
+  // Every account's books -- each link carries its book's own owner.
+  const { rows: bookRows } = await pool.query<{ book_id: number; user_id: string; narrator: string }>(
+    `select book_id, user_id, narrator from books where narrator is not null and trim(narrator) != ''`
   );
 
-  const perBook = bookRows.map((r) => ({ book_id: r.book_id, names: splitNarrators(r.narrator) }));
+  const perBook = bookRows.map((r) => ({ book_id: r.book_id, user_id: r.user_id, names: splitNarrators(r.narrator) }));
   const allNames = perBook.flatMap((b) => b.names);
   const distinctNames = Array.from(new Set(allNames)).sort();
 
@@ -149,8 +150,8 @@ async function main() {
         const narratorId = narratorIdByName.get(name);
         if (narratorId == null) continue;
         await client.query(
-          `insert into book_narrators (book_id, narrator_id) values ($1, $2) on conflict do nothing`,
-          [b.book_id, narratorId]
+          `insert into book_narrators (user_id, book_id, narrator_id) values ($1, $2, $3) on conflict do nothing`,
+          [b.user_id, b.book_id, narratorId]
         );
       }
     }

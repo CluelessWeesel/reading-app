@@ -1,4 +1,5 @@
 import { pool } from "@/lib/db";
+import { requireUserId } from "@/lib/auth";
 import { addIsoDays, daysBetweenInclusive, todayLocalIso } from "./shared/isoDate";
 import { estimateFinishDate, percentComplete } from "./home/homeMath";
 import { HomeHeader } from "./home/HomeHeader";
@@ -67,14 +68,14 @@ export const dynamic = "force-dynamic";
 const START_DATE = "2023-01-01";
 const YEARS = [2023, 2024, 2025, 2026];
 
-async function getDailyRows(today: string): Promise<DailyRow[]> {
+async function getDailyRows(userId: string, today: string): Promise<DailyRow[]> {
   const { rows } = await pool.query<DailyRow>(
     `select to_char(date, 'YYYY-MM-DD') as date, sum(pages)::int as pages
      from daily_reading
-     where date between $1 and $2
+     where user_id = $3 and date between $1 and $2
      group by date
      order by date asc`,
-    [START_DATE, today]
+    [START_DATE, today, userId]
   );
   return rows;
 }
@@ -84,17 +85,18 @@ async function getDailyRows(today: string): Promise<DailyRow[]> {
 // uses this for whichever months DO have it, degrading to finishes-based
 // figures for every other month. Same shape as stats/page.tsx's own
 // getFormatDailyRows.
-async function getFormatDailyRows(): Promise<{ date: string; pages: number; format_type: string | null; format_raw: string | null }[]> {
+async function getFormatDailyRows(userId: string): Promise<{ date: string; pages: number; format_type: string | null; format_raw: string | null }[]> {
   const { rows } = await pool.query<{ date: string; pages: number; format_type: string | null; format_raw: string | null }>(
     `select to_char(dr.date, 'YYYY-MM-DD') as date, dr.pages, b.format_type, b.format_raw
      from daily_reading dr
      join books b on b.book_id = dr.book_id
-     where dr.book_id is not null`
+     where dr.user_id = $1 and dr.book_id is not null`,
+    [userId]
   );
   return rows;
 }
 
-async function getBooks(): Promise<Omit<BookSummary, "percentile" | "ratingsCount" | "promptAnswersCount">[]> {
+async function getBooks(userId: string): Promise<Omit<BookSummary, "percentile" | "ratingsCount" | "promptAnswersCount">[]> {
   const { rows } = await pool.query<Omit<BookSummary, "percentile" | "ratingsCount" | "promptAnswersCount">>(
     `select book_id, title, cover_url, year_read, author, author_id::int as author_id, series, genre, subgenre, narrator,
             year_released, page_count, format_type, format_raw, review,
@@ -102,7 +104,9 @@ async function getBooks(): Promise<Omit<BookSummary, "percentile" | "ratingsCoun
             avg_pages_per_day::float8 as avg_pages_per_day,
             to_char(date_started, 'YYYY-MM-DD') as date_started,
             to_char(date_finished, 'YYYY-MM-DD') as date_finished
-     from books`
+     from books
+     where user_id = $1`,
+    [userId]
   );
   return rows;
 }
@@ -111,13 +115,17 @@ async function getBooks(): Promise<Omit<BookSummary, "percentile" | "ratingsCoun
 // gradient -- previously hardcoded to null here, which silently meant
 // every avgPercentile-based computation on Home (Yearly Risers) had zero
 // ranked books to work with, for every author, always.
-async function getPercentiles(): Promise<Map<number, number>> {
+async function getPercentiles(userId: string): Promise<Map<number, number>> {
   const { rows } = await pool.query<{ book_id: number; rank: number; total: number }>(
     `select br.book_id, br.rank, cnt.total
      from book_rankings br
-     join (select list_id, count(*)::int as total from book_rankings group by list_id) cnt
+     join books b on b.book_id = br.book_id
+     join (select r.list_id, count(*)::int as total
+           from book_rankings r join books rb on rb.book_id = r.book_id
+           where rb.user_id = $1 group by r.list_id) cnt
        on cnt.list_id = br.list_id
-     where br.book_id is not null`
+     where b.user_id = $1`,
+    [userId]
   );
   const map = new Map<number, number>();
   for (const r of rows) {
@@ -126,12 +134,14 @@ async function getPercentiles(): Promise<Map<number, number>> {
   return map;
 }
 
-async function getGoals(): Promise<Goal[]> {
-  const { rows } = await pool.query<Goal>(`select year, pages_goal from reading_goals order by year asc`);
+async function getGoals(userId: string): Promise<Goal[]> {
+  const { rows } = await pool.query<Goal>(`select year, pages_goal from reading_goals where user_id = $1 order by year asc`, [
+    userId,
+  ]);
   return rows;
 }
 
-async function getRightNowBooks(today: string): Promise<RightNowBook[]> {
+async function getRightNowBooks(userId: string, today: string): Promise<RightNowBook[]> {
   const { rows } = await pool.query<{
     book_id: number;
     title: string;
@@ -148,7 +158,9 @@ async function getRightNowBooks(today: string): Promise<RightNowBook[]> {
             to_char(b.date_started, 'YYYY-MM-DD') as date_started
      from current_books cb
      join books b on b.book_id = cb.book_id
-     order by cb.id asc`
+     where cb.user_id = $1
+     order by cb.id asc`,
+    [userId]
   );
   return rows.map((b) => {
     const total = b.format_type === "audio" ? 100 : b.page_count;
@@ -160,9 +172,10 @@ async function getRightNowBooks(today: string): Promise<RightNowBook[]> {
   });
 }
 
-async function getTbrOwnedPagesRemaining(): Promise<number> {
+async function getTbrOwnedPagesRemaining(userId: string): Promise<number> {
   const { rows } = await pool.query<{ total: number }>(
-    `select coalesce(sum(page_count), 0)::int as total from tbr where owned = true and page_count is not null`
+    `select coalesce(sum(page_count), 0)::int as total from tbr where user_id = $1 and owned = true and page_count is not null`,
+    [userId]
   );
   return rows[0].total;
 }
@@ -184,7 +197,7 @@ async function getWrappedBannerInfo(year: number): Promise<{ final: boolean } | 
   return { final: rows[0].payload.final !== false };
 }
 
-async function getInYourEarsWords(currentYear: number): Promise<{
+async function getInYourEarsWords(userId: string, currentYear: number): Promise<{
   wordsThisYear: number;
   wordsAllTime: number;
   topNarrator: { narratorId: number; name: string; words: number } | null;
@@ -195,19 +208,19 @@ async function getInYourEarsWords(currentYear: number): Promise<{
          coalesce(sum(word_count) filter (where date_finished >= $1), 0)::float8 as this_year,
          coalesce(sum(word_count), 0)::float8 as all_time
        from books
-       where format_type = 'audio' and date_finished is not null`,
-      [`${currentYear}-01-01`]
+       where user_id = $2 and format_type = 'audio' and date_finished is not null`,
+      [`${currentYear}-01-01`, userId]
     ),
     pool.query<{ narrator_id: number; name: string; words: number }>(
       `select n.id::int as narrator_id, n.name, sum(b.word_count)::float8 as words
        from book_narrators bn
        join narrators n on n.id = bn.narrator_id
        join books b on b.book_id = bn.book_id
-       where b.date_finished is not null and b.date_finished >= $1
+       where b.user_id = $2 and b.date_finished is not null and b.date_finished >= $1
        group by n.id, n.name
        order by words desc
        limit 1`,
-      [`${currentYear}-01-01`]
+      [`${currentYear}-01-01`, userId]
     ),
   ]);
   const topRow = topNarratorRows.rows[0];
@@ -218,41 +231,41 @@ async function getInYourEarsWords(currentYear: number): Promise<{
   };
 }
 
-async function getLastFiveStar(): Promise<{ date_finished: string; title: string } | null> {
+async function getLastFiveStar(userId: string): Promise<{ date_finished: string; title: string } | null> {
   const { rows } = await pool.query<{ date_finished: string; title: string }>(
     `select to_char(date_finished, 'YYYY-MM-DD') as date_finished, title
      from books
-     where score = 5 and date_finished is not null and date_finished >= $1
+     where user_id = $2 and score = 5 and date_finished is not null and date_finished >= $1
      order by date_finished desc, book_id desc
      limit 1`,
-    [START_DATE]
+    [START_DATE, userId]
   );
   return rows[0] ?? null;
 }
 
-async function getBooksFinishedSince(dateFinished: string): Promise<number> {
+async function getBooksFinishedSince(userId: string, dateFinished: string): Promise<number> {
   const { rows } = await pool.query<{ count: number }>(
-    `select count(*)::int as count from books where date_finished is not null and date_finished > $1`,
-    [dateFinished]
+    `select count(*)::int as count from books where user_id = $2 and date_finished is not null and date_finished > $1`,
+    [dateFinished, userId]
   );
   return rows[0].count;
 }
 
-async function getAllFiveStarDates(): Promise<string[]> {
+async function getAllFiveStarDates(userId: string): Promise<string[]> {
   // Floored at START_DATE -- an old five-star from before this app tracked
   // anything would inflate the drought record with a gap that has nothing
   // to do with actual reading rhythm.
   const { rows } = await pool.query<{ date_finished: string }>(
     `select to_char(date_finished, 'YYYY-MM-DD') as date_finished
      from books
-     where score = 5 and date_finished is not null and date_finished >= $1
+     where user_id = $2 and score = 5 and date_finished is not null and date_finished >= $1
      order by date_finished asc`,
-    [START_DATE]
+    [START_DATE, userId]
   );
   return rows.map((r) => r.date_finished);
 }
 
-async function getMemoryPen(): Promise<MemoryPen | null> {
+async function getMemoryPen(userId: string): Promise<MemoryPen | null> {
   const { rows } = await pool.query<{
     book_id: number;
     title: string;
@@ -266,7 +279,7 @@ async function getMemoryPen(): Promise<MemoryPen | null> {
          select b.book_id, b.title, b.author, to_char(b.date_finished, 'YYYY-MM-DD') as date_finished,
                 null::text as question, b.review as text
          from books b
-         where b.review is not null and length(trim(b.review)) > 0 and b.date_finished is not null
+         where b.user_id = $1 and b.review is not null and length(trim(b.review)) > 0 and b.date_finished is not null
        )
        union all
        (
@@ -275,11 +288,12 @@ async function getMemoryPen(): Promise<MemoryPen | null> {
          from prompt_answers pa
          join prompts p on p.id = pa.prompt_id
          join books b on b.book_id = pa.book_id
-         where pa.answer is not null and length(trim(pa.answer)) > 0 and b.date_finished is not null
+         where b.user_id = $1 and pa.answer is not null and length(trim(pa.answer)) > 0 and b.date_finished is not null
        )
      ) memory_candidates
      order by random()
-     limit 1`
+     limit 1`,
+    [userId]
   );
   const row = rows[0];
   if (!row) return null;
@@ -293,14 +307,17 @@ async function getMemoryPen(): Promise<MemoryPen | null> {
   };
 }
 
-async function getFavoritePrompt(): Promise<{ question: string; count: number } | null> {
+async function getFavoritePrompt(userId: string): Promise<{ question: string; count: number } | null> {
   const { rows } = await pool.query<{ question: string; count: number }>(
     `select p.question, count(*)::int as count
      from prompt_answers pa
      join prompts p on p.id = pa.prompt_id
+     join books b on b.book_id = pa.book_id
+     where b.user_id = $1
      group by p.id, p.question
      order by count desc
-     limit 1`
+     limit 1`,
+    [userId]
   );
   return rows[0] ?? null;
 }
@@ -313,34 +330,34 @@ async function getSeriesRankingRows(): Promise<{ series: string; rank: number; s
   return rows;
 }
 
-async function getOldestTbr(owned: boolean): Promise<{ title: string; addedAt: string } | null> {
+async function getOldestTbr(userId: string, owned: boolean): Promise<{ title: string; addedAt: string } | null> {
   const dateCol = owned ? "coalesce(owned_added_at, created_at)" : "coalesce(unowned_added_at, created_at)";
   const { rows } = await pool.query<{ title: string; added_at: string }>(
     `select title, to_char(${dateCol}, 'YYYY-MM-DD') as added_at
      from tbr
-     where owned = $1
+     where user_id = $2 and owned = $1
      order by ${dateCol} asc
      limit 1`,
-    [owned]
+    [owned, userId]
   );
   const row = rows[0];
   return row ? { title: row.title, addedAt: row.added_at } : null;
 }
 
-async function getRecentRankMoves(today: string): Promise<RankMove[]> {
+async function getRecentRankMoves(userId: string, today: string): Promise<RankMove[]> {
   const { rows } = await pool.query<{ book_id: number; title: string; old_rank: number | null; new_rank: number }>(
     `select rc.book_id, b.title, rc.old_rank, rc.new_rank
      from rank_changes rc
      join books b on b.book_id = rc.book_id
-     where rc.changed_at >= $1::date - interval '7 days'
+     where b.user_id = $2 and rc.changed_at >= $1::date - interval '7 days'
      order by rc.changed_at desc
      limit 5`,
-    [today]
+    [today, userId]
   );
   return rows.map((r) => ({ bookId: r.book_id, title: r.title, oldRank: r.old_rank, newRank: r.new_rank }));
 }
 
-async function getPredictionCandidates(): Promise<
+async function getPredictionCandidates(userId: string): Promise<
   { book_id: number; title: string; predicted_score: number; predicted_margin: number | null; score: number; date_finished: string }[]
 > {
   // All-time, not just this year -- the manual prediction feature may not
@@ -357,13 +374,15 @@ async function getPredictionCandidates(): Promise<
             predicted_margin::float8 as predicted_margin, score::float8 as score,
             to_char(date_finished, 'YYYY-MM-DD') as date_finished
      from books
-     where predicted_score is not null and score is not null and date_finished is not null
-     order by date_finished desc`
+     where user_id = $1 and predicted_score is not null and score is not null and date_finished is not null
+     order by date_finished desc`,
+    [userId]
   );
   return rows;
 }
 
 export default async function HomePage() {
+  const userId = await requireUserId();
   const today = todayLocalIso();
   const currentYear = Number(today.slice(0, 4));
 
@@ -396,23 +415,23 @@ export default async function HomePage() {
     recapStoryId,
     wrappedBannerInfo,
   ] = await Promise.all([
-    getDailyRows(today),
-    getFormatDailyRows(),
-    getBooks(),
-    getGoals(),
-    getRightNowBooks(today),
-    getTbrOwnedPagesRemaining(),
-    getInYourEarsWords(currentYear),
-    getLastFiveStar(),
-    getAllFiveStarDates(),
-    getMemoryPen(),
-    getFavoritePrompt(),
-    getOldestTbr(false),
-    getOldestTbr(true),
-    getRecentRankMoves(today),
-    getPredictionCandidates(),
+    getDailyRows(userId, today),
+    getFormatDailyRows(userId),
+    getBooks(userId),
+    getGoals(userId),
+    getRightNowBooks(userId, today),
+    getTbrOwnedPagesRemaining(userId),
+    getInYourEarsWords(userId, currentYear),
+    getLastFiveStar(userId),
+    getAllFiveStarDates(userId),
+    getMemoryPen(userId),
+    getFavoritePrompt(userId),
+    getOldestTbr(userId, false),
+    getOldestTbr(userId, true),
+    getRecentRankMoves(userId, today),
+    getPredictionCandidates(userId),
     getSeriesRankingRows(),
-    getPercentiles(),
+    getPercentiles(userId),
     getRecapStoryId(lastCompletedMonth(today)),
     getWrappedBannerInfo(currentYear),
   ]);
@@ -427,7 +446,7 @@ export default async function HomePage() {
   const onThisDay = computeOnThisDay(books, today, currentYear);
   const anniversaries = computeAnniversaries(books, today, currentYear);
 
-  const booksFinishedSince = lastFiveStar ? await getBooksFinishedSince(lastFiveStar.date_finished) : 0;
+  const booksFinishedSince = lastFiveStar ? await getBooksFinishedSince(userId, lastFiveStar.date_finished) : 0;
 
   const currentYearData = computeScopeData({
     scope: { kind: "year", year: currentYear },

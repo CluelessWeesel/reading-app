@@ -10,8 +10,10 @@ export type PaceMetric = { label: string; unit: string; mine: number; avg: numbe
 // new one later is just another guarded push() onto `stats`. paceChart only
 // gets an entry when there's a real average to compare against (same
 // condition the "vs your usual" text already requires), computed alongside
-// the text stats so there's no second pass over the same queries.
+// the text stats so there's no second pass over the same queries. Every
+// comparison is against the same reader's other books only.
 export async function computeDerivedStats(
+  userId: string,
   book: Book,
   curatedRanking: { rank: number; total: number; year: number } | null
 ): Promise<{ stats: DerivedStat[]; paceChart: PaceMetric[] }> {
@@ -25,9 +27,9 @@ export async function computeDerivedStats(
       const { rows } = await pool.query<{ avg_pace: number | null }>(
         `select avg(page_count::float8 / (date_finished - date_started + 1)) as avg_pace
          from books
-         where book_id != $1 and date_started is not null and date_finished is not null
+         where user_id = $2 and book_id != $1 and date_started is not null and date_finished is not null
            and date_finished >= date_started and page_count is not null`,
-        [book.book_id]
+        [book.book_id, userId]
       );
       const avgPace = rows[0]?.avg_pace ?? null;
       stats.push({ label: "Pace", value: paceLine(pagesPerDay, avgPace, "pg/day", 1) });
@@ -40,9 +42,9 @@ export async function computeDerivedStats(
         const { rows: wRows } = await pool.query<{ avg_pace: number | null }>(
           `select avg(word_count::float8 / (date_finished - date_started + 1)) as avg_pace
            from books
-           where book_id != $1 and date_started is not null and date_finished is not null
+           where user_id = $2 and book_id != $1 and date_started is not null and date_finished is not null
              and date_finished >= date_started and word_count is not null`,
-          [book.book_id]
+          [book.book_id, userId]
         );
         const avgWordPace = wRows[0]?.avg_pace ?? null;
         stats.push({
@@ -78,8 +80,8 @@ export async function computeDerivedStats(
   if (book.author && book.date_finished) {
     const { rows } = await pool.query<{ book_id: number; rnk: string; total: number }>(
       `select book_id, row_number() over (order by date_finished asc, book_id asc) as rnk, count(*) over ()::int as total
-       from books where author = $1 and date_finished is not null`,
-      [book.author]
+       from books where user_id = $2 and author = $1 and date_finished is not null`,
+      [book.author, userId]
     );
     const mine = rows.find((r) => r.book_id === book.book_id);
     if (mine && mine.total > 1) {
@@ -97,10 +99,12 @@ export async function computeDerivedStats(
       `select br.book_id, br.rank, cnt.total
        from book_rankings br
        join books b on b.book_id = br.book_id
-       join (select list_id, count(*)::int as total from book_rankings group by list_id) cnt
+       join (select r.list_id, count(*)::int as total
+             from book_rankings r join books rb on rb.book_id = r.book_id
+             where rb.user_id = $2 group by r.list_id) cnt
          on cnt.list_id = br.list_id
-       where b.series = $1`,
-      [book.series]
+       where b.user_id = $2 and b.series = $1`,
+      [book.series, userId]
     );
     const percentileOf = (r: { rank: number; total: number }) =>
       r.total > 1 ? 1 - (r.rank - 1) / (r.total - 1) : 1;

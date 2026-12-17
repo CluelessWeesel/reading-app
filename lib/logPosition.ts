@@ -12,9 +12,12 @@ export type LogPositionResult =
 // have confirmed newPosition > currentPosition before calling this -- this
 // is the one code path that should ever write a daily_reading row from a
 // position change, so both the quick-update button and the nightly /log
-// flow route through it and stay consistent.
+// flow route through it and stay consistent. Callers must already have
+// checked the book belongs to userId (the composite FK on daily_reading
+// would reject a mismatch anyway).
 export async function logForwardProgress(
   client: PoolClient,
+  userId: string,
   bookId: number,
   newPosition: number,
   currentPosition: number,
@@ -32,8 +35,8 @@ export async function logForwardProgress(
   }
 
   const { rows: todayRows } = await client.query(
-    `select pages from daily_reading where date = $1 and book_id = $2`,
-    [date, bookId]
+    `select pages from daily_reading where date = $1 and book_id = $2 and user_id = $3`,
+    [date, bookId, userId]
   );
   const alreadyLoggedToday = todayRows[0]?.pages ?? 0;
   // alreadyLoggedToday is always in pages (daily_reading's unit); currentPosition
@@ -51,12 +54,12 @@ export async function logForwardProgress(
   }
 
   await client.query(
-    `insert into daily_reading (date, book_id, pages)
-     values ($1, $2, $3)
+    `insert into daily_reading (user_id, date, book_id, pages)
+     values ($1, $2, $3, $4)
      on conflict (date, book_id) do update set pages = excluded.pages`,
-    [date, bookId, delta]
+    [userId, date, bookId, delta]
   );
-  await client.query(`update current_books set position = $1 where book_id = $2`, [newPosition, bookId]);
+  await client.query(`update current_books set position = $1 where book_id = $2 and user_id = $3`, [newPosition, bookId, userId]);
 
   return { ok: true, delta };
 }

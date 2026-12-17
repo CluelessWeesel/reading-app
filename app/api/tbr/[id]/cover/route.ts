@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const { id } = await params;
   const idNum = Number(id);
   if (!Number.isInteger(idNum)) {
@@ -19,9 +22,10 @@ export async function PATCH(
   const raw = (body as { cover_url: unknown }).cover_url;
   const coverUrl = raw === null || raw === undefined ? null : String(raw).trim() || null;
 
-  const { rowCount } = await pool.query(`update tbr set cover_url = $1 where id = $2`, [
+  const { rowCount } = await pool.query(`update tbr set cover_url = $1 where id = $2 and user_id = $3`, [
     coverUrl,
     idNum,
+    user.id,
   ]);
 
   if (rowCount === 0) {

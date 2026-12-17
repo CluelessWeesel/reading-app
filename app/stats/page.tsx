@@ -1,10 +1,11 @@
+import { requireUserId } from "@/lib/auth";
 import { getStatsData } from "./getStatsData";
 import { StatsView } from "./StatsView";
 
 export const dynamic = "force-dynamic";
 
 export default async function StatsPage() {
-  const data = await getStatsData();
+  const data = await getStatsData(await requireUserId());
 
   return (
     <StatsView

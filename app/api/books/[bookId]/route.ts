@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 import { todayLocalIso } from "@/app/shared/isoDate";
 import { classifyYearEdit } from "@/app/shared/adjustmentWindow";
 import { ADJUSTMENT_LIMIT, getAdjustmentUsedBookIds } from "@/app/shared/adjustmentBudget";
@@ -20,6 +21,8 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ bookId: string }> }
 ) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const { bookId } = await params;
   const bookIdNum = Number(bookId);
   if (!Number.isInteger(bookIdNum)) {
@@ -151,8 +154,8 @@ export async function PATCH(
     await client.query("BEGIN");
 
     const { rows: currentRows } = await client.query<{ score: number | null; year_read: number | null }>(
-      `select score::float8 as score, year_read from books where book_id = $1 for update`,
-      [bookIdNum]
+      `select score::float8 as score, year_read from books where book_id = $1 and user_id = $2 for update`,
+      [bookIdNum, user.id]
     );
     if (currentRows.length === 0) {
       await client.query("ROLLBACK");
@@ -177,7 +180,7 @@ export async function PATCH(
             { status: 400 }
           );
         }
-        const used = await getAdjustmentUsedBookIds(client, currentRows[0].year_read);
+        const used = await getAdjustmentUsedBookIds(client, user.id, currentRows[0].year_read);
         if (!used.has(bookIdNum) && used.size >= ADJUSTMENT_LIMIT) {
           await client.query("ROLLBACK");
           return NextResponse.json(
@@ -217,7 +220,7 @@ export async function PATCH(
          author_id = $21, gateway_book_id = $22, gateway_person = $23, gateway_source = $24,
          gateway_note = $25,
          gateway_checked_at = case when $26 then coalesce(b.gateway_checked_at, now()) else b.gateway_checked_at end
-       where b.book_id = $27
+       where b.book_id = $27 and b.user_id = $28
        returning
          b.book_id, b.title, b.author, b.series, b.genre, b.subgenre, b.year_released, b.year_read,
          b.format_raw, b.format_type, b.page_count, b.narrator, b.reread, b.isbn, b.status, b.cover_url,
@@ -231,9 +234,9 @@ export async function PATCH(
          to_char(b.date_finished, 'YYYY-MM-DD') as date_finished,
          b.gateway_book_id, b.gateway_person, b.gateway_source, b.gateway_note,
          to_char(b.gateway_checked_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as gateway_checked_at,
-         (select gb.title from books gb where gb.book_id = b.gateway_book_id) as gateway_book_title,
-         (select gb.author from books gb where gb.book_id = b.gateway_book_id) as gateway_book_author,
-         (select gb.cover_url from books gb where gb.book_id = b.gateway_book_id) as gateway_book_cover_url`,
+         (select gb.title from books gb where gb.book_id = b.gateway_book_id and gb.user_id = b.user_id) as gateway_book_title,
+         (select gb.author from books gb where gb.book_id = b.gateway_book_id and gb.user_id = b.user_id) as gateway_book_author,
+         (select gb.cover_url from books gb where gb.book_id = b.gateway_book_id and gb.user_id = b.user_id) as gateway_book_cover_url`,
       [
         title.trim(),
         authorVal,
@@ -262,6 +265,7 @@ export async function PATCH(
         gatewayNoteVal,
         gatewayTouched,
         bookIdNum,
+        user.id,
       ]
     );
 
@@ -279,7 +283,7 @@ export async function PATCH(
       );
     }
 
-    await resolveNarrators(client, bookIdNum, narratorVal);
+    await resolveNarrators(client, user.id, bookIdNum, narratorVal);
 
     await client.query("COMMIT");
     return NextResponse.json(rows[0]);
@@ -287,7 +291,11 @@ export async function PATCH(
     await client.query("ROLLBACK");
     if (err && typeof err === "object" && "code" in err) {
       if (err.code === "23503") {
-        return NextResponse.json({ error: "That genre doesn't exist in the genres table." }, { status: 400 });
+        const gateway = "constraint" in err && err.constraint === "books_gateway_book_owner_fkey";
+        return NextResponse.json(
+          { error: gateway ? "That gateway book wasn't found." : "That genre doesn't exist in the genres table." },
+          { status: 400 }
+        );
       }
       // P0001 is check_gateway_book_acyclic()'s own RAISE EXCEPTION (see
       // 0031_gateway_tracking.sql) -- its message is already written to be
@@ -313,6 +321,8 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ bookId: string }> }
 ) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const { bookId } = await params;
   const bookIdNum = Number(bookId);
   if (!Number.isInteger(bookIdNum)) {
@@ -322,6 +332,17 @@ export async function DELETE(
   const client = await pool.connect();
   try {
     await client.query("begin");
+
+    // Ownership first: the ranking cleanup below must never run for a book
+    // that isn't this user's.
+    const { rowCount: owned } = await client.query(`select 1 from books where book_id = $1 and user_id = $2 for update`, [
+      bookIdNum,
+      user.id,
+    ]);
+    if (owned === 0) {
+      await client.query("rollback");
+      return NextResponse.json({ error: "Book not found" }, { status: 404 });
+    }
 
     const { rows: rankingRows } = await client.query(
       `delete from book_rankings where book_id = $1 returning list_id, rank`,
@@ -334,7 +355,7 @@ export async function DELETE(
       );
     }
 
-    const { rowCount } = await client.query(`delete from books where book_id = $1`, [bookIdNum]);
+    const { rowCount } = await client.query(`delete from books where book_id = $1 and user_id = $2`, [bookIdNum, user.id]);
     if (rowCount === 0) {
       await client.query("rollback");
       return NextResponse.json({ error: "Book not found" }, { status: 404 });

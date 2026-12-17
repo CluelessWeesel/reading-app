@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 import { logForwardProgress } from "@/lib/logPosition";
 
 function isFiniteNumber(v: unknown): v is number {
@@ -9,6 +10,8 @@ function isFiniteNumber(v: unknown): v is number {
 type EntryResult = { book_id: number; ok: boolean; error?: string; delta?: number };
 
 export async function POST(request: NextRequest) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object" || !Array.isArray((body as Record<string, unknown>).entries)) {
     return NextResponse.json({ error: "Expected { entries: [...] }" }, { status: 400 });
@@ -43,9 +46,9 @@ export async function POST(request: NextRequest) {
       const { rows: cbRows } = await client.query(
         `select cb.position::float8 as position, b.format_type, b.page_count
          from current_books cb join books b on b.book_id = cb.book_id
-         where cb.book_id = $1
+         where cb.book_id = $1 and cb.user_id = $2
          for update`,
-        [bookId]
+        [bookId, user.id]
       );
       if (cbRows.length === 0) {
         await client.query("ROLLBACK");
@@ -67,6 +70,7 @@ export async function POST(request: NextRequest) {
 
       const result = await logForwardProgress(
         client,
+        user.id,
         bookId,
         newPosition,
         currentPosition,
@@ -92,8 +96,8 @@ export async function POST(request: NextRequest) {
   }
 
   const { rows: totalRows } = await pool.query(
-    `select coalesce(sum(pages), 0)::int as total from daily_reading where date = $1`,
-    [date]
+    `select coalesce(sum(pages), 0)::int as total from daily_reading where date = $1 and user_id = $2`,
+    [date, user.id]
   );
 
   return NextResponse.json({ results, today_total: totalRows[0].total });

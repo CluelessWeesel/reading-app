@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 import { resolveAuthorId } from "@/app/shared/resolveAuthorId";
 
 const FORMAT_TYPES = new Set(["audio", "physical", "ebook"]);
@@ -9,6 +10,8 @@ function isFiniteNumber(v: unknown): v is number {
 }
 
 export async function POST(request: NextRequest) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
@@ -81,8 +84,8 @@ export async function POST(request: NextRequest) {
                 to_char(predicted_at, 'YYYY-MM-DD"T"HH24:MI:SS') as predicted_at,
                 gateway_book_id, gateway_person, gateway_source, gateway_note,
                 to_char(gateway_checked_at, 'YYYY-MM-DD"T"HH24:MI:SS') as gateway_checked_at
-         from tbr where id = $1`,
-        [tbrIdNum]
+         from tbr where id = $1 and user_id = $2`,
+        [tbrIdNum, user.id]
       );
       if (rows.length === 0) {
         await client.query("ROLLBACK");
@@ -122,8 +125,8 @@ export async function POST(request: NextRequest) {
     const bookAuthorId = await resolveAuthorId(client, bookAuthor);
 
     const { rows: bookRows } = await client.query(
-      `insert into books (title, author, genre, subgenre, cover_url, author_id, format_type, word_count, page_count, status, date_started, reread, predicted_score, predicted_margin, predicted_at, gateway_book_id, gateway_person, gateway_source, gateway_note, gateway_checked_at)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'reading', $10, false, $11, $12, $13, $14, $15, $16, $17, $18)
+      `insert into books (user_id, title, author, genre, subgenre, cover_url, author_id, format_type, word_count, page_count, status, date_started, reread, predicted_score, predicted_margin, predicted_at, gateway_book_id, gateway_person, gateway_source, gateway_note, gateway_checked_at)
+       values ($19, $1, $2, $3, $4, $5, $6, $7, $8, $9, 'reading', $10, false, $11, $12, $13, $14, $15, $16, $17, $18)
        returning book_id`,
       [
         bookTitle,
@@ -144,14 +147,15 @@ export async function POST(request: NextRequest) {
         gatewaySource,
         gatewayNote,
         gatewayCheckedAt,
+        user.id,
       ]
     );
     const bookId = bookRows[0].book_id;
 
-    await client.query(`insert into current_books (book_id, position) values ($1, 0)`, [bookId]);
+    await client.query(`insert into current_books (user_id, book_id, position) values ($1, $2, 0)`, [user.id, bookId]);
 
     if (tbrIdNum !== null) {
-      await client.query(`delete from tbr where id = $1`, [tbrIdNum]);
+      await client.query(`delete from tbr where id = $1 and user_id = $2`, [tbrIdNum, user.id]);
     }
 
     await client.query("COMMIT");

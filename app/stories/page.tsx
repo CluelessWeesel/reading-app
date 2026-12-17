@@ -1,4 +1,5 @@
 import { pool } from "@/lib/db";
+import { requireUserId } from "@/lib/auth";
 import { getGatewayGraphRows, getGatewayGraphTbrRows, getBookGraphPlacements, getGatewayNodePlacements, getGatewayNodePhotos } from "./gatewayGraph/data";
 import { GatewayGraphView } from "./gatewayGraph/GatewayGraphView";
 import { StoriesSection, type StoryListRow } from "./StoriesSection";
@@ -18,10 +19,11 @@ async function getStories(): Promise<StoryListRow[]> {
 }
 
 export default async function StoriesPage() {
+  const userId = await requireUserId();
   const [stories, gatewayRows, gatewayTbrRows, bookPlacements, nodePlacements, nodePhotos] = await Promise.all([
     getStories(),
-    getGatewayGraphRows(),
-    getGatewayGraphTbrRows(),
+    getGatewayGraphRows(userId),
+    getGatewayGraphTbrRows(userId),
     getBookGraphPlacements(),
     getGatewayNodePlacements(),
     getGatewayNodePhotos(),

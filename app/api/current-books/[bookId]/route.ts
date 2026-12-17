@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 import { logForwardProgress } from "@/lib/logPosition";
 
 const FORMAT_TYPES = new Set(["audio", "physical", "ebook"]);
@@ -14,6 +15,8 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ bookId: string }> }
 ) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const { bookId } = await params;
   const bookIdNum = Number(bookId);
   if (!Number.isInteger(bookIdNum)) {
@@ -53,9 +56,9 @@ export async function PATCH(
       const { rows: cbRows } = await client.query(
         `select cb.position::float8 as position, b.format_type, b.page_count
          from current_books cb join books b on b.book_id = cb.book_id
-         where cb.book_id = $1
+         where cb.book_id = $1 and cb.user_id = $2
          for update`,
-        [bookIdNum]
+        [bookIdNum, user.id]
       );
       if (cbRows.length === 0) {
         await client.query("ROLLBACK");
@@ -68,6 +71,7 @@ export async function PATCH(
         // quick-updating your page here shows up in the log's Edit tab too.
         const result = await logForwardProgress(
           client,
+          user.id,
           bookIdNum,
           position,
           currentPosition,
@@ -83,7 +87,11 @@ export async function PATCH(
         // Backward correction (fixing a mistaken position) -- position is
         // independently authoritative, not derived from daily_reading, so
         // this doesn't touch the log. See app/api/log/[id]/route.ts.
-        await client.query(`update current_books set position = $1 where book_id = $2`, [position, bookIdNum]);
+        await client.query(`update current_books set position = $1 where book_id = $2 and user_id = $3`, [
+          position,
+          bookIdNum,
+          user.id,
+        ]);
       }
 
       await client.query("COMMIT");
@@ -96,10 +104,14 @@ export async function PATCH(
     }
   }
   if (format_type !== undefined) {
-    await pool.query(`update books set format_type = $1 where book_id = $2`, [format_type, bookIdNum]);
+    await pool.query(`update books set format_type = $1 where book_id = $2 and user_id = $3`, [format_type, bookIdNum, user.id]);
   }
   if (dominant_color !== undefined) {
-    await pool.query(`update current_books set dominant_color = $1 where book_id = $2`, [dominant_color, bookIdNum]);
+    await pool.query(`update current_books set dominant_color = $1 where book_id = $2 and user_id = $3`, [
+      dominant_color,
+      bookIdNum,
+      user.id,
+    ]);
   }
 
   const { rows } = await pool.query(
@@ -110,9 +122,12 @@ export async function PATCH(
        to_char(b.date_started, 'YYYY-MM-DD') as date_started
      from current_books cb
      join books b on b.book_id = cb.book_id
-     where cb.book_id = $1`,
-    [bookIdNum]
+     where cb.book_id = $1 and cb.user_id = $2`,
+    [bookIdNum, user.id]
   );
+  if (rows.length === 0) {
+    return NextResponse.json({ error: "Not currently reading this book." }, { status: 404 });
+  }
   return NextResponse.json(rows[0]);
 }
 
@@ -121,13 +136,15 @@ export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ bookId: string }> }
 ) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const { bookId } = await params;
   const bookIdNum = Number(bookId);
   if (!Number.isInteger(bookIdNum)) {
     return NextResponse.json({ error: "Invalid book id" }, { status: 400 });
   }
 
-  const { rowCount } = await pool.query(`delete from books where book_id = $1`, [bookIdNum]);
+  const { rowCount } = await pool.query(`delete from books where book_id = $1 and user_id = $2`, [bookIdNum, user.id]);
   if (rowCount === 0) {
     return NextResponse.json({ error: "Book not found" }, { status: 404 });
   }

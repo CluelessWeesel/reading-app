@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 import { todayLocalIso } from "@/app/shared/isoDate";
 import { classifyYearEdit } from "@/app/shared/adjustmentWindow";
 import { ADJUSTMENT_LIMIT, getAdjustmentUsedBookIds } from "@/app/shared/adjustmentBudget";
@@ -22,6 +23,8 @@ function isFiniteNumber(v: unknown): v is number {
 // explicit historicalConfirmed flag -- a real server-side gate, not just a
 // client-side nicety, so a stray call can't silently drift old data.
 export async function POST(request: NextRequest) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
@@ -58,7 +61,7 @@ export async function POST(request: NextRequest) {
     await client.query("BEGIN");
 
     if (classification === "adjustment") {
-      const used = await getAdjustmentUsedBookIds(client, year);
+      const used = await getAdjustmentUsedBookIds(client, user.id, year);
       if (!used.has(book_id) && used.size >= ADJUSTMENT_LIMIT) {
         await client.query("ROLLBACK");
         return NextResponse.json(
