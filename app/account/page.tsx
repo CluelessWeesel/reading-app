@@ -13,6 +13,7 @@ export default async function AccountPage() {
       <div className="mx-auto max-w-xl">
         <AccountView displayName={user.displayName} email={user.email ?? ""} names={await getNames(user)}
           handle={user.handle ?? ""}
+          isAdmin={user.isAdmin}
           sharedSections={[...(await getSharedSections(user.id))]}
         />
       </div>

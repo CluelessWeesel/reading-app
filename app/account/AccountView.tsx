@@ -45,17 +45,21 @@ export function AccountView({
   names,
   handle: initialHandle,
   sharedSections,
+  isAdmin,
 }: {
   displayName: string;
   email: string;
   names: Names;
   handle: string;
   sharedSections: string[];
+  isAdmin: boolean;
 }) {
   const router = useRouter();
   const [handle, setHandle] = useState(initialHandle);
   const [shared, setShared] = useState(() => new Set(sharedSections));
   const [sharingStatus, setSharingStatus] = useState<Status>(null);
+  const [deleteText, setDeleteText] = useState("");
+  const [deleteStatus, setDeleteStatus] = useState<Status>(null);
   const [libraryName, setLibraryName] = useState(names.libraryName);
   const [awardsName, setAwardsName] = useState(names.awardsName);
   const [namesStatus, setNamesStatus] = useState<Status>(null);
@@ -195,6 +199,28 @@ export function AccountView({
     setPasswordStatus({ kind: "ok", message: "Password changed." });
   }
 
+  async function deleteAccount(e: React.FormEvent) {
+    e.preventDefault();
+    if (deleteText !== "DELETE") return;
+    if (!window.confirm("Delete your account and everything in it? This can't be undone.")) return;
+    setBusy(true);
+    setDeleteStatus(null);
+    try {
+      const res = await fetch("/api/account/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: deleteText }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "Couldn't delete the account.");
+      await createSupabaseBrowserClient().auth.signOut().catch(() => {});
+      window.location.href = "/login";
+    } catch (err) {
+      setDeleteStatus({ kind: "error", message: err instanceof Error ? err.message : "Couldn't delete the account." });
+      setBusy(false);
+    }
+  }
+
   async function signOut() {
     await createSupabaseBrowserClient().auth.signOut();
     window.location.href = "/login";
@@ -247,7 +273,7 @@ export function AccountView({
       <Section title="Sharing">
         <p className="text-sm text-ink-warm-muted">
           Everyone else with an account can see the sections you switch on -- read-only, they can&apos;t change anything. Your
-          daily log is never shared.
+          daily log is never shared. See the <a href="/privacy" className="underline decoration-dotted underline-offset-4">privacy page</a>.
         </p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {SECTION_LABELS.map(({ key, label }) => (
@@ -302,6 +328,35 @@ export function AccountView({
           </button>
         </form>
         <StatusLine status={passwordStatus} />
+      </Section>
+
+      <Section title="Delete account">
+        {isAdmin ? (
+          <p className="text-sm text-ink-warm-muted">Admin accounts can&apos;t be deleted from here.</p>
+        ) : (
+          <form onSubmit={deleteAccount} className="space-y-3">
+            <p className="text-sm text-ink-warm-muted">
+              Permanently deletes your account and everything in it -- books, logs, rankings, awards, stories, all of it.
+              There&apos;s no undo. Type <b className="text-ink-warm">DELETE</b> to confirm.
+            </p>
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                aria-label="Type DELETE to confirm"
+                value={deleteText}
+                onChange={(e) => setDeleteText(e.target.value)}
+                className={`${fieldClass()} max-w-[160px] font-mono`}
+              />
+              <button
+                type="submit"
+                disabled={busy || deleteText !== "DELETE"}
+                className="rounded-full bg-red-700 px-5 py-1.5 text-sm font-semibold text-white shadow-sm transition disabled:opacity-40"
+              >
+                Delete my account
+              </button>
+            </div>
+          </form>
+        )}
+        <StatusLine status={deleteStatus} />
       </Section>
 
       <button

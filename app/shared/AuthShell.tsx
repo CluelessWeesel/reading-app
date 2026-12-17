@@ -14,6 +14,9 @@ export function AuthShell({ title, children }: { title: string; children: React.
         <h1 className={`${fraunces.className} mb-6 text-center text-2xl font-semibold text-ink-warm`}>{title}</h1>
         {children}
       </div>
+      <a href="/privacy" className="mt-4 text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm">
+        Privacy
+      </a>
     </div>
   );
 }

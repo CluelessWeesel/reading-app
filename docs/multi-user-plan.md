@@ -124,7 +124,7 @@ Suggested pattern to make forgetting the filter harder: a small `lib/userDb.ts` 
 - **Sections that can be shared (all off by default):** Library, Rankings, Weesels, Stats, TBR, Tiers, Stories. The daily log is never shared.
 - **Addresses:** each account picks a short handle on /account (defaults from their name), e.g. `/u/sarah/library`.
 - **Delete my account:** immediate, after typing DELETE.
-- **Build order:** 4a = handles, sharing settings, People page, read-only Library/Rankings/Weesels/Stats. 4b = TBR, Tiers, Stories. 4c = privacy page + delete account.
+- **Build order:** 4a = handles, sharing settings, People page, read-only Library/Rankings/Weesels/Stats. 4b = TBR, Tiers, Stories. 4c = privacy page (/privacy, public) + delete account (POST /api/account/delete; cascades via user_id FKs; admins refused). All three built and tested Dec 2026.
 - **Parked for later (~mid 2027): circles.** Named groups that come from invites -- each invite code belongs to a circle and signing up with it puts you in that circle; sharing becomes "people in my circles", so a friend of a friend doesn't see unrelated people's sections. Adds `circles` / `circle_members` and `invite_codes.circle_id`, plus letting non-admins create capped invites into their own circle. Build 4a's visibility check as one function (`canView(viewer, owner, section)`) so circles slot in there without touching the pages.
 
 
@@ -168,4 +168,4 @@ Pasting an image URL works for the owner but is too fiddly for family. Agreed di
 - [x] Chunk 2b: rankings and tiers scoped
 - [x] Chunk 2c: Weesels, prompts, stories scoped
 - [x] Chunk 3: starter setup (per-user editable config deferred)
-- [ ] Chunk 4: sharing, privacy, deletion
+- [x] Chunk 4: sharing, privacy, deletion (circles parked; genres stay shared)

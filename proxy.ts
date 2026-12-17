@@ -4,7 +4,7 @@ import { createServerClient } from "@supabase/ssr";
 // Reachable while signed out. /reset-password is deliberately NOT here: it
 // needs the recovery session that /auth/confirm establishes from the emailed
 // link.
-const PUBLIC_PAGES = new Set(["/login", "/signup", "/forgot-password", "/request-access"]);
+const PUBLIC_PAGES = new Set(["/login", "/signup", "/forgot-password", "/request-access", "/privacy"]);
 const PUBLIC_PREFIXES = ["/auth/", "/api/auth/"];
 // Signed-in users have no reason to see these -- send them home instead.
 const SIGNED_OUT_ONLY = new Set(["/login", "/signup", "/forgot-password", "/request-access"]);
