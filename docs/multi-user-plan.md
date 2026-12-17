@@ -147,7 +147,7 @@ Pasting an image URL works for the owner but is too fiddly for family. Agreed di
 ## Progress
 
 - [x] Chunk 0: dev environment
-- [ ] Chunk 1: accounts and sign-up
+- [x] Chunk 1: accounts and sign-up (Google sign-in still to fix: dev client gives invalid_client; live needs its own Google client + provider setup)
 - [ ] Chunk 2a: core reading data scoped
 - [ ] Chunk 2b: rankings and tiers scoped
 - [ ] Chunk 2c: Weesels, prompts, stories scoped
