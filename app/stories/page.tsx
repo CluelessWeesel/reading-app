@@ -1,24 +1,11 @@
-import { pool } from "@/lib/db";
 import { requireUserId } from "@/lib/auth";
 import { getGatewayGraphRows, getGatewayGraphTbrRows, getBookGraphPlacements, getGatewayNodePlacements, getGatewayNodePhotos } from "./gatewayGraph/data";
 import { GatewayGraphView } from "./gatewayGraph/GatewayGraphView";
-import { StoriesSection, type StoryListRow } from "./StoriesSection";
+import { getStories } from "./data";
+import { StoriesSection } from "./StoriesSection";
 import { StoriesTabs } from "./StoriesTabs";
 
 export const dynamic = "force-dynamic";
-
-async function getStories(userId: string): Promise<StoryListRow[]> {
-  const { rows } = await pool.query<StoryListRow>(
-    `select id, story_type, period,
-            to_char(generated_at, 'YYYY-MM-DD"T"HH24:MI:SS') as generated_at,
-            jsonb_array_length(payload -> 'cards') as card_count
-     from generated_stories
-     where user_id = $1
-     order by period desc, story_type asc`,
-    [userId]
-  );
-  return rows;
-}
 
 export default async function StoriesPage() {
   const userId = await requireUserId();

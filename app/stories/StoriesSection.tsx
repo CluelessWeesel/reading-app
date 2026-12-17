@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SectionLink } from "../shared/ReadOnlyContext";
 import { fraunces } from "../shared/fonts";
 import { NewStoryForm } from "./NewStoryForm";
 import type { StoryType } from "./types";
@@ -11,7 +11,7 @@ function periodLabel(row: StoryListRow): string {
   return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 }
 
-export function StoriesSection({ stories }: { stories: StoryListRow[] }) {
+export function StoriesSection({ stories, readOnly = false }: { stories: StoryListRow[]; readOnly?: boolean }) {
   return (
     <div className="mx-auto max-w-3xl">
       <header className="mb-6">
@@ -22,10 +22,12 @@ export function StoriesSection({ stories }: { stories: StoryListRow[] }) {
         </p>
       </header>
 
-      <div className="mb-8 rounded-2xl border border-gold bg-surface-1 p-5">
-        <h2 className={`${fraunces.className} mb-3 text-lg font-semibold text-ink-warm`}>Generate a new story</h2>
-        <NewStoryForm />
-      </div>
+      {!readOnly && (
+        <div className="mb-8 rounded-2xl border border-gold bg-surface-1 p-5">
+          <h2 className={`${fraunces.className} mb-3 text-lg font-semibold text-ink-warm`}>Generate a new story</h2>
+          <NewStoryForm />
+        </div>
+      )}
 
       {stories.length === 0 ? (
         <p className="py-16 text-center text-sm text-ink-warm-faint">No stories generated yet.</p>
@@ -33,7 +35,7 @@ export function StoriesSection({ stories }: { stories: StoryListRow[] }) {
         <ul className="divide-y divide-gold overflow-hidden rounded-xl border border-gold">
           {stories.map((s) => (
             <li key={s.id}>
-              <Link href={`/stories/${s.id}`} className="flex items-center justify-between gap-4 bg-surface-1 px-4 py-3 hover:bg-hover">
+              <SectionLink href={`/stories/${s.id}`} className="flex items-center justify-between gap-4 bg-surface-1 px-4 py-3 hover:bg-hover">
                 <div className="min-w-0">
                   <p className={`${fraunces.className} truncate text-sm font-semibold text-ink-warm`}>
                     {periodLabel(s)}
@@ -45,7 +47,7 @@ export function StoriesSection({ stories }: { stories: StoryListRow[] }) {
                     {s.card_count} card{s.card_count === 1 ? "" : "s"} · generated {s.generated_at.slice(0, 10)}
                   </p>
                 </div>
-              </Link>
+              </SectionLink>
             </li>
           ))}
         </ul>

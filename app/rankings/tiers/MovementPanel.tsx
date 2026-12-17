@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import { OwnerLink } from "../../shared/ReadOnlyContext";
 import { fraunces } from "../../shared/fonts";
 import { CoverThumb } from "../../shared/CoverThumb";
 import { TIER_ORDER, monthsAgoIso } from "./movementMath";
@@ -19,9 +19,9 @@ export function MoveRow({ move }: { move: TierMove }) {
   return (
     <div className="flex items-center gap-2.5 py-1.5">
       <CoverThumb title={move.title} coverUrl={move.cover_url} className="aspect-[2/3] w-7 shrink-0" />
-      <Link href={`/books/${move.book_id}`} className="min-w-0 flex-1 truncate text-sm text-ink-warm hover:underline">
+      <OwnerLink href={`/books/${move.book_id}`} className="min-w-0 flex-1 truncate text-sm text-ink-warm hover:underline">
         {move.title}
-      </Link>
+      </OwnerLink>
       <span className="shrink-0 text-xs text-ink-warm-faint">
         {move.from_tier == null ? "Entered" : tierLabel(move.from_tier)} → {tierLabel(move.to_tier)}
       </span>

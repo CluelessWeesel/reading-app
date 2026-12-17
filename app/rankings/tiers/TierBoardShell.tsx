@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { fraunces } from "../../shared/fonts";
+import { useReadOnly } from "../../shared/ReadOnlyContext";
 import { TierBoard } from "./TierBoard";
 import { FillFlow } from "./FillFlow";
 import { MovementPanel } from "./MovementPanel";
@@ -24,6 +25,13 @@ export function TierBoardShell({
   reclassifications: TierMove[];
 }) {
   const router = useRouter();
+  const readOnly = useReadOnly();
+
+  if (!fillCompleted && readOnly) {
+    return (
+      <p className="px-4 py-16 text-center text-sm text-ink-warm-faint">The tier board hasn&apos;t been set up yet.</p>
+    );
+  }
 
   if (!fillCompleted) {
     return (
@@ -39,14 +47,14 @@ export function TierBoardShell({
   return (
     <div className="min-h-full flex-1 px-4 py-8 sm:px-8 sm:py-12">
       <div className="mx-auto max-w-3xl">
-        <div className="mb-4 flex items-center justify-between text-sm">
+        {!readOnly && <div className="mb-4 flex items-center justify-between text-sm">
           <Link href="/rankings" className="text-ink-warm-faint hover:text-ink-warm hover:underline">
             ← Back to rankings
           </Link>
           <Link href="/rankings/tiers/stats" className="text-ink-warm-faint hover:text-ink-warm hover:underline">
             Tier Stats →
           </Link>
-        </div>
+        </div>}
 
         <header className="mb-6">
           <h1 className={`${fraunces.className} text-3xl font-semibold text-ink-warm sm:text-4xl`}>Tier Board</h1>

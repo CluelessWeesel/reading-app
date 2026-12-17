@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { SectionLink, useReadOnly } from "../../shared/ReadOnlyContext";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { fraunces } from "../../shared/fonts";
@@ -18,6 +18,7 @@ function periodLabel(story: GeneratedStory): string {
 }
 
 export function StoryViewer({ story: initialStory }: { story: GeneratedStory }) {
+  const readOnly = useReadOnly();
   const router = useRouter();
   const [story, setStory] = useState(initialStory);
   const [viewMode, setViewMode] = useState<ViewMode>("stacked");
@@ -86,9 +87,9 @@ export function StoryViewer({ story: initialStory }: { story: GeneratedStory }) 
   return (
     <div className="min-h-full flex-1 px-4 py-8 sm:px-8 sm:py-12">
       <div className="mx-auto max-w-lg">
-        <Link href="/stories" className="text-sm text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm">
+        <SectionLink href="/stories" className="text-sm text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm">
           ← Stories
-        </Link>
+        </SectionLink>
 
         <header className="mb-6 mt-3">
           <h1 className={`${fraunces.className} text-2xl font-semibold text-ink-warm sm:text-3xl`}>
@@ -146,6 +147,7 @@ export function StoryViewer({ story: initialStory }: { story: GeneratedStory }) 
             </button>
           </div>
 
+          {!readOnly && <>
           <button
             type="button"
             onClick={handleRegenerate}
@@ -162,6 +164,7 @@ export function StoryViewer({ story: initialStory }: { story: GeneratedStory }) 
           >
             Delete
           </button>
+          </>}
         </div>
 
         {error && <p className="mb-4 text-sm text-red-600 dark:text-red-400">{error}</p>}
@@ -185,7 +188,7 @@ export function StoryViewer({ story: initialStory }: { story: GeneratedStory }) 
           )}
         />
 
-        <div className="mt-8 rounded-xl border border-gold bg-surface-1 p-4">
+        {!readOnly && <div className="mt-8 rounded-xl border border-gold bg-surface-1 p-4">
           <label className="mb-2 block text-xs font-medium uppercase tracking-wide text-ink-warm-faint" htmlFor="story-note">
             Note
           </label>
@@ -205,7 +208,7 @@ export function StoryViewer({ story: initialStory }: { story: GeneratedStory }) 
           >
             {savingNote ? "Saving..." : "Save note"}
           </button>
-        </div>
+        </div>}
       </div>
     </div>
   );

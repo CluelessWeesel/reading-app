@@ -9,6 +9,7 @@ import { SwapPicker } from "./SwapPicker";
 import { TIER_LABEL_CLASS } from "./tierColors";
 import { ALL_TIERS } from "./types";
 import type { Capacities, TierBoardData, TierBook, TierId } from "./types";
+import { useReadOnly } from "../../shared/ReadOnlyContext";
 
 const DRAG_THRESHOLD = 6; // px -- shorter moves are a tap/click, not a drag
 
@@ -41,6 +42,7 @@ export function TierBoard({
   initialBoard: TierBoardData;
   capacities: Capacities;
 }) {
+  const readOnly = useReadOnly();
   const router = useRouter();
   const [board, setBoard] = useState(initialBoard);
   const [dragging, setDragging] = useState<DragInfo | null>(null);
@@ -262,7 +264,7 @@ export function TierBoard({
                   key={book.book_id}
                   data-tile
                   data-index={i}
-                  onPointerDown={(e) => handlePointerDown(e, book.book_id, tier, book.title, book.cover_url)}
+                  onPointerDown={readOnly ? undefined : (e) => handlePointerDown(e, book.book_id, tier, book.title, book.cover_url)}
                   onMouseEnter={() => setHoveredBook(book)}
                   onMouseLeave={() => setHoveredBook((prev) => (prev?.book_id === book.book_id ? null : prev))}
                   className="touch-none select-none"

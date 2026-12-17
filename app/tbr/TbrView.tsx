@@ -16,6 +16,7 @@ import { TbrEntryModal } from "./TbrEntryModal";
 import { TbrStatsPanel } from "./TbrStatsPanel";
 import type { ResolvedPrediction } from "./tbrPredictionMath";
 import type { TbrEntry } from "./types";
+import { useReadOnly } from "../shared/ReadOnlyContext";
 
 // Relative time ("3 minutes ago") depends on Date.now() at render time, which
 // differs between the server-render pass and the client hydration pass --
@@ -152,6 +153,7 @@ export function TbrView({
   allSubgenres: string[];
   resolvedPredictions: ResolvedPrediction[];
 }) {
+  const readOnly = useReadOnly();
   const [entries, setEntries] = useState(initialEntries);
   const [search, setSearch] = useState("");
   const [shelf, setShelf] = useState<Shelf>("owned");
@@ -342,6 +344,7 @@ export function TbrView({
           </div>
 
           <div className="flex items-center gap-3">
+            {!readOnly && <>
             <button
               type="button"
               onClick={() => setStartBookTarget("generic")}
@@ -356,6 +359,7 @@ export function TbrView({
             >
               + Add entry
             </button>
+            </>}
 
             <div className="flex gap-1 rounded-full border border-gold bg-surface-1 p-1 shadow-sm">
               <button
@@ -382,13 +386,13 @@ export function TbrView({
           </div>
         </header>
 
-        <TbrStatsPanel
+        {!readOnly && <TbrStatsPanel
           unpredictedCount={unpredictedCount}
           resolvedPredictions={resolvedPredictions}
           showPredictions={showPredictions}
           onToggleShowPredictions={() => setShowPredictions((v) => !v)}
           onMakeCalls={() => setMakeCallsOpen(true)}
-        />
+        />}
 
         <CurrentlyReadingPanel />
 
@@ -626,7 +630,7 @@ export function TbrView({
                 <div className="shrink-0 text-right text-xs text-ink-warm-faint">
                   {entry.word_count != null ? `${entry.word_count.toLocaleString()} words` : "--"}
                 </div>
-                {entry.predicted_score == null ? (
+                {readOnly ? null : entry.predicted_score == null ? (
                   <button
                     type="button"
                     onClick={() => setPredictTarget(entry)}
@@ -645,20 +649,24 @@ export function TbrView({
                     </button>
                   )
                 )}
-                <button
-                  type="button"
-                  onClick={() => setStartBookTarget(entry)}
-                  className="shrink-0 text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
-                >
-                  Start
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setModalTarget(entry)}
-                  className="shrink-0 text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
-                >
-                  Edit
-                </button>
+                {!readOnly && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setStartBookTarget(entry)}
+                      className="shrink-0 text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
+                    >
+                      Start
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setModalTarget(entry)}
+                      className="shrink-0 text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
+                    >
+                      Edit
+                    </button>
+                  </>
+                )}
               </li>
             ))}
           </ul>
@@ -695,14 +703,14 @@ export function TbrView({
                 </div>
 
                 <div className="flex items-center gap-2 px-0.5">
-                  <button
+                  {!readOnly && <button
                     type="button"
                     onClick={() => setModalTarget(entry)}
                     className="text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
                   >
                     Edit
-                  </button>
-                  {entry.predicted_score == null ? (
+                  </button>}
+                  {readOnly ? null : entry.predicted_score == null ? (
                     <button
                       type="button"
                       onClick={() => setPredictTarget(entry)}
