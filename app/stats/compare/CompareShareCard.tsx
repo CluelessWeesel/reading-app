@@ -5,6 +5,7 @@ import { toPng } from "html-to-image";
 import { fraunces } from "@/app/shared/fonts";
 import { RaceChart } from "./RaceChart";
 import type { RaceLine } from "./RaceChart";
+import { useNames } from "@/app/shared/NamesContext";
 
 const EXPORT_WIDTH = 1080;
 const EXPORT_HEIGHT = 1350;
@@ -47,11 +48,12 @@ function Row({ label, leftValue, rightValue }: { label: string; leftValue: strin
 // since html-to-image sizes output from the node's real bounding box, which
 // a scaled ancestor would shrink.
 function CardContent({ data }: { data: CardData }) {
+  const { libraryName } = useNames();
   const { leftLabel, rightLabel, headline, leftLine, rightLine, domainMaxX, domainMaxY, leftBooks, rightBooks, leftPages, rightPages, leftAvgScore, rightAvgScore } = data;
   return (
     <div className="flex flex-col justify-between bg-surface-2 p-14" style={{ width: EXPORT_WIDTH, height: EXPORT_HEIGHT }}>
       <div>
-        <p className="text-base uppercase tracking-[0.2em] text-ink-warm-faint">The Weeselry · Compare a Year</p>
+        <p className="text-base uppercase tracking-[0.2em] text-ink-warm-faint">{libraryName} · Compare a Year</p>
         <h1 className={`${fraunces.className} mt-3 text-6xl font-semibold text-ink-warm`}>
           {leftLabel} vs {rightLabel}
         </h1>

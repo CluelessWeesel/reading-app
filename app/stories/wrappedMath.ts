@@ -49,6 +49,7 @@ export type WrappedContext = {
   sealedYears: Set<number>;
   authorPhotoMap: Map<number, string | null>; // author_id -> photo_url
   fiveWordAnswers: FiveWordAnswer[]; // all-time, prompt "Describe the book in 5 words"
+  awardsName: string; // the reader's own name for their awards (lib/names.ts)
 };
 
 function yearBooks(books: WrappedBook[], year: number): WrappedBook[] {
@@ -360,7 +361,8 @@ export function computePodium(
   rankings: WrappedRankingRow[],
   weeselWinners: WeeselWinnerRow[],
   sealedYears: Set<number>,
-  year: number
+  year: number,
+  awardsName: string
 ): PodiumCardData | null {
   const top3 = rankings
     .filter((r) => r.year === year && r.rank <= 3)
@@ -381,13 +383,13 @@ export function computePodium(
 
   let closingLine: string | null = null;
   if (!sealedYears.has(year)) {
-    closingLine = "The Weesels will have the final word in December.";
+    closingLine = `The ${awardsName} will have the final word in December.`;
   } else {
     for (const category of BOTY_CATEGORY_PRIORITY) {
       const winner = weeselWinners.find((w) => w.year === year && w.category === category);
       if (!winner) continue;
       const book = bookMap.get(winner.book_id);
-      if (book) closingLine = `The Weesels crowned "${book.title}" ${category}.`;
+      if (book) closingLine = `The ${awardsName} crowned "${book.title}" ${category}.`;
       break;
     }
   }
@@ -584,7 +586,7 @@ export function buildWrappedCards(ctx: WrappedContext, year: number, today: stri
 
   cards.push(computePerfectScores(ctx.books, year));
 
-  const podium = computePodium(ctx.books, ctx.rankings, ctx.weeselWinners, ctx.sealedYears, year);
+  const podium = computePodium(ctx.books, ctx.rankings, ctx.weeselWinners, ctx.sealedYears, year, ctx.awardsName);
   if (podium) cards.push(podium);
 
   const predictions = computePredictionReport(ctx.books, year);

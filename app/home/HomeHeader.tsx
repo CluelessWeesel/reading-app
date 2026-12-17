@@ -1,15 +1,17 @@
 import { fraunces } from "../shared/fonts";
 
 export function HomeHeader({
+  libraryName,
   streak,
   verdict,
 }: {
+  libraryName: string;
   streak: number | null;
   verdict: "on track" | "behind pace" | null;
 }) {
   return (
     <header className="mb-8 flex flex-wrap items-center justify-between gap-3">
-      <h1 className={`${fraunces.className} text-3xl font-semibold text-ink-warm sm:text-4xl`}>The Weeselry</h1>
+      <h1 className={`${fraunces.className} text-3xl font-semibold text-ink-warm sm:text-4xl`}>{libraryName}</h1>
 
       <div className="flex flex-wrap items-center gap-2">
         {streak != null && streak > 0 && (

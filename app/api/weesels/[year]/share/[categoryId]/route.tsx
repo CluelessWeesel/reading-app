@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { requireUser } from "@/lib/auth";
+import { getAwardsName } from "@/lib/names";
 import { getCategories, getSealedYears, getWeeselRows } from "@/app/weesels/data";
 import { computeYearCategoryBlocks } from "@/app/weesels/weeselMath";
 import { loadFraunces } from "@/app/weesels/share/loadFraunces";
@@ -25,6 +26,7 @@ export async function GET(
   const { user, error } = await requireUser();
   if (error) return error;
   const sealedYears = await getSealedYears(user.id);
+  const awardsName = await getAwardsName(user.id);
   if (!sealedYears.has(year)) {
     return new Response("This year isn't sealed yet.", { status: 404 });
   }
@@ -42,7 +44,7 @@ export async function GET(
   const citation = winner.citation;
   const coverUrl = winner.cover_url;
 
-  const fontText = `${year} Weesels${category.name}${title}${author ?? ""}${citation ?? ""}🏆`;
+  const fontText = `${year} ${awardsName}${category.name}${title}${author ?? ""}${citation ?? ""}🏆`;
   const fraunces = await loadFraunces(fontText, 600);
   // Satori crashes ("Cannot read properties of undefined (reading 'split')")
   // if fontFamily is present in a style object but set to `undefined` -- it
@@ -63,7 +65,7 @@ export async function GET(
       >
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", width: "100%" }}>
           <div style={{ display: "flex", fontSize: 26, letterSpacing: 6, color: INK_FAINT, textTransform: "uppercase" }}>
-            {year} Weesels
+            {year} {awardsName}
           </div>
           <div style={{ display: "flex", fontSize: 64, marginTop: 12 }}>🏆</div>
           <div

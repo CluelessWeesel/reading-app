@@ -1,6 +1,8 @@
 import { pool } from "@/lib/db";
 import { requireUserId } from "@/lib/auth";
 import { getTrackingYears } from "@/lib/trackingYears";
+import { getCurrentUser } from "@/lib/auth";
+import { getNames } from "@/lib/names";
 import { addIsoDays, daysBetweenInclusive, todayLocalIso } from "./shared/isoDate";
 import { estimateFinishDate, percentComplete } from "./home/homeMath";
 import { HomeHeader } from "./home/HomeHeader";
@@ -382,6 +384,7 @@ async function getPredictionCandidates(userId: string): Promise<
 
 export default async function HomePage() {
   const userId = await requireUserId();
+  const names = await getNames((await getCurrentUser())!);
   const today = todayLocalIso();
   const currentYear = Number(today.slice(0, 4));
   const { startDate, years: YEARS } = await getTrackingYears(userId, currentYear);
@@ -506,7 +509,7 @@ export default async function HomePage() {
     daysInYear,
     priorYearAvgPace
   );
-  const { weesels, wrapped } = computeCountdowns(today);
+  const { weesels, wrapped } = computeCountdowns(today, names.awardsName);
 
   // MEMORY + THE SEASON's data.
   const dietByWindow = {
@@ -552,7 +555,7 @@ export default async function HomePage() {
   return (
     <div className="min-h-full flex-1 px-4 py-8 sm:px-8 sm:py-12">
       <div className="mx-auto max-w-5xl">
-        <HomeHeader streak={currentYearData.currentStreak} verdict={currentYearData.projection?.verdict ?? null} />
+        <HomeHeader libraryName={names.libraryName} streak={currentYearData.currentStreak} verdict={currentYearData.projection?.verdict ?? null} />
 
         {isDecember && wrappedBannerInfo != null && <WrappedBanner year={currentYear} final={wrappedBannerInfo.final} />}
         {showRecapBanner && <RecapBanner period={lastCompletedMonth(today)} />}

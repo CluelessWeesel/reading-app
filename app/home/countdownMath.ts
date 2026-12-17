@@ -31,7 +31,7 @@ function weeselsWindow(today: string): { start: string; end: string } {
   return { start: `${year}-12-25`, end: `${year + 1}-01-07` };
 }
 
-export function computeCountdowns(today: string): { wrapped: Countdown; weesels: Countdown } {
+export function computeCountdowns(today: string, awardsName: string): { wrapped: Countdown; weesels: Countdown } {
   const wrappedDate = nextWrapped(today);
   const wrapped: Countdown = {
     label: "Wrapped",
@@ -42,7 +42,7 @@ export function computeCountdowns(today: string): { wrapped: Countdown; weesels:
   const { start, end } = weeselsWindow(today);
   const inSeason = today >= start && today <= end;
   const weesels: Countdown = {
-    label: "Weesels",
+    label: awardsName,
     daysUntil: inSeason ? 0 : daysBetweenInclusive(today, start) - 1,
     isNow: inSeason,
   };

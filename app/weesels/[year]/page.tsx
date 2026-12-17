@@ -4,6 +4,7 @@ import { fraunces } from "../../shared/fonts";
 import { getAuthorPhotoMap } from "../../shared/authorPhotos";
 import { getNarratorPhotoMap } from "../../shared/narratorPhotos";
 import { requireUserId } from "@/lib/auth";
+import { getAwardsName } from "@/lib/names";
 import { getAmendments, getCategories, getSealedYears, getWeeselRows } from "../data";
 import { computeYearCategoryBlocks } from "../weeselMath";
 import { AmendControl } from "./AmendControl";
@@ -25,6 +26,7 @@ export default async function WeeselYearPage({ params }: { params: Promise<{ yea
     getNarratorPhotoMap(),
     getAmendments(userId, year),
   ]);
+  const awardsName = await getAwardsName(userId);
   const sealed = sealedYears.has(year);
   const yearRows = rows.filter((r) => r.year === year);
   const blocks = computeYearCategoryBlocks(year, rows, categories);
@@ -37,12 +39,12 @@ export default async function WeeselYearPage({ params }: { params: Promise<{ yea
           href="/weesels"
           className="text-sm text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
         >
-          ← The Weesels
+          ← The {awardsName}
         </Link>
 
         <header className="mb-6 mt-3 flex items-start justify-between gap-4">
           <div>
-            <h1 className={`${fraunces.className} text-3xl font-semibold text-ink-warm sm:text-4xl`}>{year} Weesels</h1>
+            <h1 className={`${fraunces.className} text-3xl font-semibold text-ink-warm sm:text-4xl`}>{year} {awardsName}</h1>
             <p className="mt-1 text-sm text-ink-warm-faint">{sealed ? "Sealed" : "In season"}</p>
           </div>
           {sealed && hasAnyData && (
@@ -58,7 +60,7 @@ export default async function WeeselYearPage({ params }: { params: Promise<{ yea
 
         {!hasAnyData ? (
           <p className="rounded-xl border border-gold bg-surface-1 p-6 text-center text-sm text-ink-warm-faint">
-            The {year} Weesels are still in season — check back once the year wraps.
+            The {year} {awardsName} are still in season — check back once the year wraps.
           </p>
         ) : (
           <div className="space-y-4">

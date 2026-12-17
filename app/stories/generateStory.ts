@@ -1,4 +1,5 @@
 import { pool } from "@/lib/db";
+import { getAwardsName } from "@/lib/names";
 import { todayLocalIso } from "../shared/isoDate";
 import { buildRecapCards } from "./recapMath";
 import type { RecapBook, RecapContext } from "./recapMath";
@@ -196,6 +197,7 @@ async function getWrappedContext(userId: string): Promise<WrappedContext> {
     sealedYears: new Set(sealedYearsRes.rows.map((r) => r.year)),
     authorPhotoMap: new Map(photosRes.rows.map((r) => [r.id, r.photo_url])),
     fiveWordAnswers: fiveWordRes.rows,
+    awardsName: await getAwardsName(userId),
   };
 }
 

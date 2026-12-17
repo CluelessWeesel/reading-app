@@ -9,6 +9,7 @@ import { Confetti } from "./Confetti";
 import { CitationBox } from "./CitationBox";
 import type { CeremonyCategoryData } from "./CeremonyView";
 import type { ConfirmedNominee } from "../types";
+import { useNames } from "@/app/shared/NamesContext";
 
 function NomineeTile({
   nominee,
@@ -64,6 +65,7 @@ export function RevealStage({
   onForward: () => void;
   onChanged: () => void;
 }) {
+  const { awardsName } = useNames();
   const { category, status } = data;
   const nominees = status.state === "confirmed-running" || status.state === "revealed" ? status.nominees : [];
   const alreadyWinner = status.state === "revealed" ? status.winner : null;
@@ -129,7 +131,7 @@ export function RevealStage({
       </div>
 
       <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-4 pb-10">
-        <p className="text-xs uppercase tracking-[0.2em] text-white/40">{year} Weesels</p>
+        <p className="text-xs uppercase tracking-[0.2em] text-white/40">{year} {awardsName}</p>
         <h1 className={`${fraunces.className} mt-2 text-center text-3xl font-semibold sm:text-4xl`}>{category.name}</h1>
 
         {!winner ? (

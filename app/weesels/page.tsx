@@ -2,6 +2,7 @@ import Link from "next/link";
 import { fraunces } from "../shared/fonts";
 import { requireUserId } from "@/lib/auth";
 import { getTrackingYears } from "@/lib/trackingYears";
+import { getAwardsName } from "@/lib/names";
 import { getCategories, getSealedYears, getWeeselRows } from "./data";
 import { HallOfFame } from "./HallOfFame";
 import { SeasonTracker } from "./SeasonTracker";
@@ -37,6 +38,7 @@ export default async function WeeselsPage() {
   const crownsPerYear = computeCrownsPerYear(rows);
   const currentYear = new Date().getFullYear();
   const { years: YEARS } = await getTrackingYears(userId, currentYear);
+  const awardsName = await getAwardsName(userId);
   const currentYearInSeason = YEARS.includes(currentYear) && !sealedYears.has(currentYear);
 
   return (
@@ -44,7 +46,7 @@ export default async function WeeselsPage() {
       <div className="mx-auto max-w-4xl">
         <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className={`${fraunces.className} text-3xl font-semibold text-ink-warm sm:text-4xl`}>The Weesels</h1>
+            <h1 className={`${fraunces.className} text-3xl font-semibold text-ink-warm sm:text-4xl`}>The {awardsName}</h1>
             <p className="mt-1 text-sm text-ink-warm-faint">The annual reading awards, archived.</p>
           </div>
           <Link

@@ -5,6 +5,7 @@ import { AuthorPhoto } from "../../../authors/AuthorPhoto";
 import { PreflightCard } from "./PreflightCard";
 import type { CeremonyCategoryData } from "./CeremonyView";
 import type { AuthorOption, YearFinishedBook } from "../types";
+import { useNames } from "@/app/shared/NamesContext";
 
 function ConfirmedCard({ data }: { data: CeremonyCategoryData }) {
   const { category, status } = data;
@@ -56,17 +57,18 @@ export function PreflightBoard({
   seriesReadThisYear: string[];
   onConfirmed: () => void;
 }) {
+  const { awardsName } = useNames();
   const reviewedCount = categoryData.filter((c) => c.status.state !== "unreviewed").length;
 
   return (
     <div className="min-h-full flex-1 px-4 py-8 sm:px-8 sm:py-12">
       <div className="mx-auto max-w-3xl">
         <Link href="/weesels" className="text-sm text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm">
-          ← The Weesels
+          ← The {awardsName}
         </Link>
 
         <header className="mb-6 mt-3">
-          <h1 className={`${fraunces.className} text-3xl font-semibold text-ink-warm sm:text-4xl`}>{year} Weesels — Pre-flight</h1>
+          <h1 className={`${fraunces.className} text-3xl font-semibold text-ink-warm sm:text-4xl`}>{year} {awardsName} — Pre-flight</h1>
           <p className="mt-1 text-sm text-ink-warm-faint">
             {reviewedCount} of {categoryData.length} categories reviewed
           </p>

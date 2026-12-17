@@ -9,6 +9,7 @@ import { FORMAT_LABELS } from "../../shared/formatLabels";
 import { computeAuthorCrowns, computeAuthorNominations } from "../weeselMath";
 import type { CrownEntry } from "../types";
 import type { WeeselCategory, WeeselRow } from "../types";
+import { useNames } from "@/app/shared/NamesContext";
 
 const PAGE_SIZE = 10;
 const FORMATS = ["physical", "ebook", "audio"];
@@ -118,6 +119,7 @@ export function AuthorWinsBoard({
   photos: Record<number, string | null>;
   narratorPhotos: Record<number, string | null>;
 }) {
+  const { awardsName } = useNames();
   const categoriesById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const years = useMemo(() => Array.from(new Set(rows.map((r) => r.year))).sort((a, b) => a - b), [rows]);
   const genres = useMemo(
@@ -158,7 +160,7 @@ export function AuthorWinsBoard({
       <div className="mx-auto max-w-4xl">
         <header className="mb-6">
           <Link href="/weesels" className="mb-2 inline-block text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm">
-            &larr; Back to Weesels
+            &larr; Back to {awardsName}
           </Link>
           <h1 className={`${fraunces.className} text-3xl font-semibold text-ink-warm`}>Author wins &amp; nominations</h1>
         </header>

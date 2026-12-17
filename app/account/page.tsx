@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { getNames } from "@/lib/names";
 import { AccountView } from "./AccountView";
 
 export default async function AccountPage() {
@@ -9,7 +10,7 @@ export default async function AccountPage() {
   return (
     <div className="min-h-full flex-1 px-4 py-8 sm:px-8 sm:py-12">
       <div className="mx-auto max-w-xl">
-        <AccountView displayName={user.displayName} email={user.email ?? ""} />
+        <AccountView displayName={user.displayName} email={user.email ?? ""} names={await getNames(user)} />
       </div>
     </div>
   );

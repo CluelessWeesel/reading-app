@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { fraunces } from "./shared/fonts";
+import { useNames } from "./shared/NamesContext";
 import { ThemeToggle } from "./shared/ThemeToggle";
 
 const LINKS = [
@@ -15,7 +16,8 @@ const LINKS = [
   { href: "/authors", label: "Authors" },
   { href: "/rankings", label: "Rankings" },
   { href: "/stats", label: "Stats" },
-  { href: "/weesels", label: "Weesels" },
+  // Shown as the reader's own awards name (see labelFor below).
+  { href: "/weesels", label: "Awards" },
   { href: "/stories", label: "Stories" },
 ];
 
@@ -32,6 +34,8 @@ function isActive(pathname: string, href: string) {
 }
 
 export function NavBar({ isAdmin, displayName }: { isAdmin: boolean; displayName: string | null }) {
+  const { libraryName, awardsName } = useNames();
+  const labelFor = (link: (typeof LINKS)[number]) => (link.href === "/weesels" ? awardsName : link.label);
   const pathname = usePathname();
   // The menu remembers which page it was opened on rather than a plain
   // boolean, so navigating anywhere closes it without a setState-in-effect.
@@ -64,7 +68,7 @@ export function NavBar({ isAdmin, displayName }: { isAdmin: boolean; displayName
     >
       <div className="mx-auto flex max-w-6xl items-center gap-4">
         <Link href="/" className={`${fraunces.className} mr-2 text-lg font-semibold text-ink-warm no-underline hover:no-underline`}>
-          The Weeselry
+          {libraryName}
         </Link>
         {/* Nine links plus the title, Admin and your name need ~1120px on
             one row, so below xl they collapse into the hamburger menu
@@ -78,7 +82,7 @@ export function NavBar({ isAdmin, displayName }: { isAdmin: boolean; displayName
                 isActive(pathname, link.href) ? "bg-accent text-on-accent" : "text-ink-warm-muted hover:text-ink-warm"
               }`}
             >
-              {link.label}
+              {labelFor(link)}
             </Link>
           ))}
         </div>
@@ -134,7 +138,7 @@ export function NavBar({ isAdmin, displayName }: { isAdmin: boolean; displayName
                   isActive(pathname, link.href) ? "bg-accent text-on-accent" : "text-ink-warm-muted hover:bg-hover hover:text-ink-warm"
                 }`}
               >
-                {link.label}
+                {labelFor(link)}
               </Link>
             ))}
             {isAdmin && (

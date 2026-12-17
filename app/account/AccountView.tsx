@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { Names } from "../shared/NamesContext";
 import { fraunces } from "../shared/fonts";
 import { fieldClass, modalLabelClass } from "../shared/formControls";
 
@@ -27,8 +28,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 const saveButtonClass =
   "rounded-full bg-accent px-5 py-1.5 text-sm font-semibold text-on-accent shadow-sm transition disabled:opacity-50";
 
-export function AccountView({ displayName, email }: { displayName: string; email: string }) {
+export function AccountView({ displayName, email, names }: { displayName: string; email: string; names: Names }) {
   const router = useRouter();
+  const [libraryName, setLibraryName] = useState(names.libraryName);
+  const [awardsName, setAwardsName] = useState(names.awardsName);
+  const [namesStatus, setNamesStatus] = useState<Status>(null);
   const [name, setName] = useState(displayName);
   const [nameStatus, setNameStatus] = useState<Status>(null);
   const [newEmail, setNewEmail] = useState(email);
@@ -55,6 +59,32 @@ export function AccountView({ displayName, email }: { displayName: string; email
       router.refresh();
     } catch (err) {
       setNameStatus({ kind: "error", message: err instanceof Error ? err.message : "Couldn't save your name." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function saveNames(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setNamesStatus(null);
+    try {
+      for (const [key, value] of [
+        ["library_name", libraryName.trim()],
+        ["awards_name", awardsName.trim()],
+      ]) {
+        const res = await fetch("/api/app-settings", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ key, value }),
+        });
+        if (!res.ok) throw new Error("Couldn't save the names.");
+      }
+      setNamesStatus({ kind: "ok", message: "Saved." });
+      // The nav and headers show these too.
+      router.refresh();
+    } catch (err) {
+      setNamesStatus({ kind: "error", message: err instanceof Error ? err.message : "Couldn't save the names." });
     } finally {
       setBusy(false);
     }
@@ -119,6 +149,33 @@ export function AccountView({ displayName, email }: { displayName: string; email
           </button>
         </form>
         <StatusLine status={nameStatus} />
+      </Section>
+
+      <Section title="Your library">
+        <form onSubmit={saveNames} className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className={modalLabelClass()} htmlFor="account-library-name">Library name</label>
+              <input id="account-library-name" required maxLength={60} value={libraryName} onChange={(e) => setLibraryName(e.target.value)} className={fieldClass()} />
+            </div>
+            <div>
+              <label className={modalLabelClass()} htmlFor="account-awards-name">Awards name</label>
+              <input id="account-awards-name" required maxLength={40} value={awardsName} onChange={(e) => setAwardsName(e.target.value)} className={fieldClass()} />
+            </div>
+          </div>
+          <p className="text-xs text-ink-warm-faint">
+            Your yearly awards appear as &ldquo;The {awardsName.trim() || "…"}&rdquo; and &ldquo;{new Date().getFullYear()}{" "}
+            {awardsName.trim() || "…"}&rdquo;, so a plural reads best.
+          </p>
+          <button
+            type="submit"
+            disabled={busy || !libraryName.trim() || !awardsName.trim() || (libraryName.trim() === names.libraryName && awardsName.trim() === names.awardsName)}
+            className={saveButtonClass}
+          >
+            Save
+          </button>
+        </form>
+        <StatusLine status={namesStatus} />
       </Section>
 
       <Section title="Email">

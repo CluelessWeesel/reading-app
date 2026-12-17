@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { getCurrentUser } from "@/lib/auth";
+import { getNames } from "@/lib/names";
 import { NavBar } from "./NavBar";
+import { SITE_NAME } from "./shared/AuthShell";
+import { NamesProvider } from "./shared/NamesContext";
 import { NavigationOverlay } from "./shared/NavigationOverlay";
 import { ThemeScript } from "./shared/ThemeScript";
 import "./globals.css";
@@ -17,8 +20,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "The Weeselry",
-  description: "A personal reading tracker.",
+  title: SITE_NAME,
+  description: "Your reading, ranked and remembered.",
 };
 
 export default async function RootLayout({
@@ -27,6 +30,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const user = await getCurrentUser();
+  const names = user ? await getNames(user) : { libraryName: SITE_NAME, awardsName: "Book Awards" };
   return (
     <html
       lang="en"
@@ -42,9 +46,11 @@ export default async function RootLayout({
         <ThemeScript />
       </head>
       <body className="bg-texture min-h-full flex flex-col">
-        <NavBar isAdmin={user?.isAdmin ?? false} displayName={user?.displayName ?? null} />
-        {children}
-        <NavigationOverlay />
+        <NamesProvider names={names}>
+          <NavBar isAdmin={user?.isAdmin ?? false} displayName={user?.displayName ?? null} />
+          {children}
+          <NavigationOverlay />
+        </NamesProvider>
       </body>
     </html>
   );

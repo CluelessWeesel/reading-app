@@ -1,6 +1,8 @@
 import { fraunces } from "./fonts";
 
-export const SITE_NAME = "The Weeselry";
+// The site's own name -- shown where no one is signed in (sign-in pages,
+// browser tab). Each reader's library has its own name (lib/names.ts).
+export const SITE_NAME = "LibriDen";
 
 // Centered card shared by the signed-out pages (login, signup, password
 // reset) -- same look the old passcode screen had.

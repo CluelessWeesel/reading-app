@@ -6,6 +6,7 @@ import { CoverThumb } from "../../../shared/CoverThumb";
 import { AuthorPhoto } from "../../../authors/AuthorPhoto";
 import { fraunces } from "../../../shared/fonts";
 import type { CeremonyCategoryData } from "./CeremonyView";
+import { useNames } from "@/app/shared/NamesContext";
 
 export function ClosingSummary({
   year,
@@ -16,6 +17,7 @@ export function ClosingSummary({
   runningCategories: CeremonyCategoryData[];
   onSealed: () => void;
 }) {
+  const { awardsName } = useNames();
   const [confirming, setConfirming] = useState(false);
   const [sealing, setSealing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +43,7 @@ export function ClosingSummary({
       <div className="mx-auto max-w-3xl">
         <header className="mb-6 text-center">
           <p className="text-xs uppercase tracking-[0.2em] text-ink-warm-faint">The night&apos;s winners</p>
-          <h1 className={`${fraunces.className} mt-1 text-3xl font-semibold text-ink-warm sm:text-4xl`}>{year} Weesels</h1>
+          <h1 className={`${fraunces.className} mt-1 text-3xl font-semibold text-ink-warm sm:text-4xl`}>{year} {awardsName}</h1>
         </header>
 
         {runningCategories.length === 0 ? (
@@ -118,7 +120,7 @@ export function ClosingSummary({
             href="/weesels"
             className="text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
           >
-            ← The Weesels
+            ← The {awardsName}
           </Link>
         </div>
       </div>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Book } from "../bookTypes";
 import { CeremonyStepShell } from "./CeremonyStepShell";
+import { useNames } from "@/app/shared/NamesContext";
 
 type Category = { id: number; name: string; rereads_eligible: boolean };
 
@@ -23,6 +24,7 @@ export function WeeselsWatchStep({
   onFinish: () => void;
   onBack: () => void;
 }) {
+  const { awardsName } = useNames();
   const [categories, setCategories] = useState<Category[] | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [saving, setSaving] = useState(false);
@@ -74,7 +76,7 @@ export function WeeselsWatchStep({
   if (categories === null) {
     return (
       <CeremonyStepShell
-        title="Weesels watch?"
+        title={`${awardsName} watch?`}
         stepIndex={stepIndex}
         totalSteps={totalSteps}
         onNext={onFinish}
@@ -88,7 +90,7 @@ export function WeeselsWatchStep({
 
   return (
     <CeremonyStepShell
-      title="Weesels watch?"
+      title={`${awardsName} watch?`}
       stepIndex={stepIndex}
       totalSteps={totalSteps}
       onNext={handleFinish}
@@ -99,7 +101,7 @@ export function WeeselsWatchStep({
     >
       <div className="space-y-3">
         <p className="text-sm text-ink-warm-faint">
-          Flag this one as a shortlist pick for this year&apos;s Weesels — just a note to yourself, not a commitment.
+          Flag this one as a shortlist pick for this year&apos;s {awardsName} — just a note to yourself, not a commitment.
         </p>
         <div className="flex flex-wrap gap-2">
           {offered.map((c) => (
