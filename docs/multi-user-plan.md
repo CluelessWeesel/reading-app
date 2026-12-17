@@ -104,6 +104,9 @@ Suggested pattern to make forgetting the filter harder: a small `lib/userDb.ts` 
 
 ### Chunk 3: starter setup for new accounts
 
+**Done for launch (Dec 2026):** tier board works from an empty board with default capacities; years and the all-time start come from each reader's own data (`lib/trackingYears.ts`), which also fixed 2027 never appearing; per-reader library/awards names (`lib/names.ts`, /account) and site name LibriDen; every page checked for an empty and a one-book account. **Decision:** the config tables (prompts, rating categories/templates, Weesel categories, genres) stay shared, read-only defaults for now -- nothing in the app edits them, so per-user copies wait until there's a settings UI to edit them with. The items below that assume per-user copies are deferred until then.
+
+
 - On account creation, copy the default prompts, rating categories and templates, and Weesel categories into the new user's rows. Keep the defaults in a seed SQL file or a `defaults` owner, not hard-coded in components.
 - Settings pages so users can edit their own prompts and categories.
 - Decide edit rules for shared authors, narrators and series.
@@ -155,5 +158,5 @@ Pasting an image URL works for the owner but is too fiddly for family. Agreed di
 - [x] Chunk 2a: core reading data scoped
 - [x] Chunk 2b: rankings and tiers scoped
 - [x] Chunk 2c: Weesels, prompts, stories scoped
-- [ ] Chunk 3: starter setup
+- [x] Chunk 3: starter setup (per-user editable config deferred)
 - [ ] Chunk 4: sharing, privacy, deletion

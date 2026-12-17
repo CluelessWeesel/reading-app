@@ -1,6 +1,8 @@
 @AGENTS.md
 
-# The Weeselry — a personal reading tracker
+# LibriDen — a multi-account reading tracker
+
+The owner's own library on it is "The Weeselry" (awards: "Weesels"); family and invited friends have their own accounts.
 
 Next.js App Router + Turbopack + TypeScript + Tailwind v4 (CSS-first config, tokens in `app/globals.css`).
 Direct `pg` Pool against Supabase Postgres — **no ORM**.
@@ -47,6 +49,11 @@ Accounts: sign-up is invite-only (open sign-up is switched off in Supabase; `app
 Always finish a piece of work with `npx tsc --noEmit` and `npx eslint <touched paths>` — both must be clean (pre-existing unrelated lint debt elsewhere in the repo is expected and not yours to fix incidentally).
 
 ## House conventions worth knowing before writing new UI
+
+- Every personal table has `user_id` (see `docs/multi-user-plan.md` for which are shared). Every query on them takes the user from `requireUser()` (routes) / `requireUserId()` (pages) in `lib/auth.ts` and filters or stamps `user_id` — never from the request body. Upserts keyed on something other than `user_id` (e.g. `on conflict (book_id)`) must check ownership first and guard the update with `where <table>.user_id = excluded.user_id`. Rows pointing at a book have composite FKs `(book_id, user_id) -> books`, so cross-user links fail at the DB.
+- Shared reference data with no `user_id`: authors, narrators, series, genres, prompts, rating_categories, rating_templates, weesel_categories (read-only defaults everyone uses). Lists built from them should still only show what the reader actually has.
+- Years are per reader: use `getTrackingYears()` (`lib/trackingYears.ts`) — never hard-code a year list or start date.
+- Library and awards names are per reader: `getNames()` / `getAwardsName()` (`lib/names.ts`) on the server, `useNames()` (`app/shared/NamesContext.tsx`) in client components. Never hard-code "The Weeselry" / "Weesels"; the site itself is `SITE_NAME` ("LibriDen").
 
 - No charting library — line/area/bar charts are hand-rolled SVG (`viewBox`, `preserveAspectRatio="none"`, manual `M`/`L` path strings, `currentColor` + CSS variable tokens). See `app/stats/PaceHeroChart.tsx` for the canonical example.
 - A Client Component's static function properties (e.g. `Widget.size = "x"`) do NOT survive being read from a Server Component — keep the widget itself a Server Component and push interactivity into a nested `"use client"` leaf.
