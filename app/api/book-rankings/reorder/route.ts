@@ -72,8 +72,8 @@ export async function POST(request: NextRequest) {
     }
 
     const { rows: listRows } = await client.query(
-      `select distinct list_id from book_rankings where year = $1 limit 1`,
-      [year]
+      `select distinct list_id from book_rankings where user_id = $2 and year = $1 limit 1`,
+      [year, user.id]
     );
     const listId: string | undefined = listRows[0]?.list_id;
     if (!listId) {
@@ -82,9 +82,9 @@ export async function POST(request: NextRequest) {
     }
 
     const { rows: existingRows } = await client.query(
-      `delete from book_rankings where list_id = $1 and book_id = $2
+      `delete from book_rankings where user_id = $3 and list_id = $1 and book_id = $2
        returning rank, title, score, had_star`,
-      [listId, book_id]
+      [listId, book_id, user.id]
     );
     if (existingRows.length === 0) {
       await client.query("ROLLBACK");
@@ -93,26 +93,26 @@ export async function POST(request: NextRequest) {
     const { rank: oldRank, title, score, had_star } = existingRows[0];
 
     await client.query(
-      `update book_rankings set rank = rank - 1 where list_id = $1 and rank > $2`,
-      [listId, oldRank]
+      `update book_rankings set rank = rank - 1 where user_id = $3 and list_id = $1 and rank > $2`,
+      [listId, oldRank, user.id]
     );
     // Deferred unique(list_id, rank) constraint lets this multi-row shift
     // land consistently -- see migration 0010.
     await client.query(
-      `update book_rankings set rank = rank + 1 where list_id = $1 and rank >= $2`,
-      [listId, rank]
+      `update book_rankings set rank = rank + 1 where user_id = $3 and list_id = $1 and rank >= $2`,
+      [listId, rank, user.id]
     );
 
     await client.query(
-      `insert into book_rankings (list_id, rank, title, book_id, score, had_star, year)
-       values ($1, $2, $3, $4, $5, $6, $7)`,
-      [listId, rank, title, book_id, score, had_star, year]
+      `insert into book_rankings (user_id, list_id, rank, title, book_id, score, had_star, year)
+       values ($8, $1, $2, $3, $4, $5, $6, $7)`,
+      [listId, rank, title, book_id, score, had_star, year, user.id]
     );
 
     if (oldRank !== rank) {
       await client.query(
-        `insert into rank_changes (book_id, year, old_rank, new_rank, reason) values ($1, $2, $3, $4, $5)`,
-        [book_id, year, oldRank, rank, classification === "adjustment" ? reasonVal : null]
+        `insert into rank_changes (user_id, book_id, year, old_rank, new_rank, reason) values ($6, $1, $2, $3, $4, $5)`,
+        [book_id, year, oldRank, rank, classification === "adjustment" ? reasonVal : null, user.id]
       );
     }
 

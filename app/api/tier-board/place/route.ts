@@ -18,10 +18,10 @@ const PLACEABLE = new Set<string>(PLACEABLE_TIERS);
 // page mount, kept in sync locally), so the response only ever carries
 // book_id ordering, and the client re-splices its own already-known
 // objects into place.
-async function getTierBookIds(client: PoolClient, tier: TierId): Promise<number[]> {
+async function getTierBookIds(client: PoolClient, userId: string, tier: TierId): Promise<number[]> {
   const { rows } = await client.query<{ book_id: number }>(
-    `select book_id from book_tiers where tier = $1 order by position asc`,
-    [tier]
+    `select book_id from book_tiers where user_id = $2 and tier = $1 order by position asc`,
+    [tier, userId]
   );
   return rows.map((r) => r.book_id);
 }
@@ -45,9 +45,10 @@ async function getSettings(client: PoolClient, userId: string): Promise<{ fillCo
 // totalJudgedFromBoard in tierMath.ts, which also counts Holding, so the
 // server never disagrees with what the board shows on screen. Only queried
 // when a capacity check is actually needed.
-async function getTotalPlaced(client: PoolClient): Promise<number> {
+async function getTotalPlaced(client: PoolClient, userId: string): Promise<number> {
   const { rows } = await client.query<{ n: number }>(
-    `select count(*)::int as n from book_tiers`
+    `select count(*)::int as n from book_tiers where user_id = $1`,
+    [userId]
   );
   return rows[0].n;
 }
@@ -55,16 +56,19 @@ async function getTotalPlaced(client: PoolClient): Promise<number> {
 // Upserts an entire tier's order in one go via unnest() rather than one
 // query per book (a per-book loop meant reordering within a big tier --
 // C/D easily have 50+ books -- sent that many sequential round trips for a
-// single drag-drop, which is what made a drop feel like it hung).
-async function upsertOrder(client: PoolClient, tier: TierId, orderedBookIds: number[]): Promise<void> {
+// single drag-drop, which is what made a drop feel like it hung). The
+// `where` on the update means a conflicting row that isn't this user's is
+// never touched (callers also check ownership up front).
+async function upsertOrder(client: PoolClient, userId: string, tier: TierId, orderedBookIds: number[]): Promise<void> {
   if (orderedBookIds.length === 0) return;
   const tiers = orderedBookIds.map(() => tier);
   const positions = orderedBookIds.map((_, i) => i);
   await client.query(
-    `insert into book_tiers (book_id, tier, position)
-     select * from unnest($1::int[], $2::text[], $3::int[])
-     on conflict (book_id) do update set tier = excluded.tier, position = excluded.position`,
-    [orderedBookIds, tiers, positions]
+    `insert into book_tiers (user_id, book_id, tier, position)
+     select $4::uuid, * from unnest($1::int[], $2::text[], $3::int[])
+     on conflict (book_id) do update set tier = excluded.tier, position = excluded.position
+     where book_tiers.user_id = excluded.user_id`,
+    [orderedBookIds, tiers, positions, userId]
   );
 }
 
@@ -109,10 +113,21 @@ export async function POST(request: NextRequest) {
     // sent -- the hint only ever affects whether that tier's full sibling
     // list comes back in this same round trip (below) or needs one more
     // query later; it never affects correctness of fromTier itself.
+    // Both the dragged book and any displaced one must be this user's own.
+    const ownedIds = [bookId, ...(typeof displaced_book_id === "number" ? [displaced_book_id] : [])];
+    const { rows: ownedRows } = await client.query(`select book_id from books where user_id = $1 and book_id = any($2)`, [
+      user.id,
+      ownedIds,
+    ]);
+    if (ownedRows.length !== ownedIds.length) {
+      await client.query("ROLLBACK");
+      return NextResponse.json({ error: "Book not found" }, { status: 404 });
+    }
+
     const tiersToLock = fromTierHint && fromTierHint !== toTier ? [toTier, fromTierHint] : [toTier];
     const { rows: lockedRows } = await client.query<{ book_id: number; tier: TierId; position: number }>(
-      `select book_id, tier, position from book_tiers where tier = any($1) or book_id = $2 for update`,
-      [tiersToLock, bookId]
+      `select book_id, tier, position from book_tiers where user_id = $3 and (tier = any($1) or book_id = $2) for update`,
+      [tiersToLock, bookId, user.id]
     );
 
     const fromTier: TierId | null = lockedRows.find((r) => r.book_id === bookId)?.tier ?? null;
@@ -134,7 +149,7 @@ export async function POST(request: NextRequest) {
     const enteringNewTier = fromTier !== toTier;
 
     if (PLACEABLE.has(toTier) && enteringNewTier && displaced_book_id == null) {
-      const totalPlaced = await getTotalPlaced(client);
+      const totalPlaced = await getTotalPlaced(client, user.id);
       const capacity = computeCapacities(capacities, totalPlaced)[toTier as PlaceableTier];
       if (toTierBookIds.length >= capacity) {
         await client.query("ROLLBACK");
@@ -162,23 +177,24 @@ export async function POST(request: NextRequest) {
         : toTierBookIds.length;
     toTierBookIds.splice(insertIndex, 0, bookId);
 
-    await upsertOrder(client, toTier, toTierBookIds);
+    await upsertOrder(client, user.id, toTier, toTierBookIds);
 
     let finalFromIds: number[] | null = null;
     if (fromTier && fromTier !== toTier) {
-      finalFromIds = fromTierBookIds ?? (await getTierBookIds(client, fromTier)).filter((id) => id !== bookId);
-      await upsertOrder(client, fromTier, finalFromIds);
+      finalFromIds = fromTierBookIds ?? (await getTierBookIds(client, user.id, fromTier)).filter((id) => id !== bookId);
+      await upsertOrder(client, user.id, fromTier, finalFromIds);
     }
 
     let finalDestIds: number[] | null = null;
     if (typeof displaced_book_id === "number" && displacedTargetTier) {
-      finalDestIds = [...(await getTierBookIds(client, displacedTargetTier)), displaced_book_id];
-      await upsertOrder(client, displacedTargetTier, finalDestIds);
+      finalDestIds = [...(await getTierBookIds(client, user.id, displacedTargetTier)), displaced_book_id];
+      await upsertOrder(client, user.id, displacedTargetTier, finalDestIds);
       if (fillCompleted && toTier !== displacedTargetTier) {
-        await client.query(`insert into tier_moves (book_id, from_tier, to_tier) values ($1, $2, $3)`, [
+        await client.query(`insert into tier_moves (user_id, book_id, from_tier, to_tier) values ($4, $1, $2, $3)`, [
           displaced_book_id,
           toTier,
           displacedTargetTier,
+          user.id,
         ]);
       }
     }
@@ -187,7 +203,12 @@ export async function POST(request: NextRequest) {
     // same tier, whether at a new position or the same one) isn't a
     // reclassification -- only log a move when the tier actually changed.
     if (fillCompleted && fromTier !== toTier) {
-      await client.query(`insert into tier_moves (book_id, from_tier, to_tier) values ($1, $2, $3)`, [bookId, fromTier, toTier]);
+      await client.query(`insert into tier_moves (user_id, book_id, from_tier, to_tier) values ($4, $1, $2, $3)`, [
+        bookId,
+        fromTier,
+        toTier,
+        user.id,
+      ]);
     }
 
     await client.query("COMMIT");

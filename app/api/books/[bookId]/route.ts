@@ -278,8 +278,8 @@ export async function PATCH(
       const classification = classifyYearEdit(currentRows[0].year_read, todayLocalIso());
       const reasonVal = typeof reason === "string" ? reason.trim() : "";
       await client.query(
-        `insert into score_changes (book_id, year, old_score, new_score, reason) values ($1, $2, $3, $4, $5)`,
-        [bookIdNum, currentRows[0].year_read, oldScore, newScoreVal, classification === "adjustment" ? reasonVal : null]
+        `insert into score_changes (user_id, book_id, year, old_score, new_score, reason) values ($6, $1, $2, $3, $4, $5)`,
+        [bookIdNum, currentRows[0].year_read, oldScore, newScoreVal, classification === "adjustment" ? reasonVal : null, user.id]
       );
     }
 
@@ -345,13 +345,13 @@ export async function DELETE(
     }
 
     const { rows: rankingRows } = await client.query(
-      `delete from book_rankings where book_id = $1 returning list_id, rank`,
-      [bookIdNum]
+      `delete from book_rankings where book_id = $1 and user_id = $2 returning list_id, rank`,
+      [bookIdNum, user.id]
     );
     for (const { list_id, rank } of rankingRows) {
       await client.query(
-        `update book_rankings set rank = rank - 1 where list_id = $1 and rank > $2`,
-        [list_id, rank]
+        `update book_rankings set rank = rank - 1 where user_id = $3 and list_id = $1 and rank > $2`,
+        [list_id, rank, user.id]
       );
     }
 

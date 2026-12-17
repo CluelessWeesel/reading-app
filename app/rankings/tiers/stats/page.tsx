@@ -1,4 +1,5 @@
 import { pool } from "@/lib/db";
+import { requireUserId } from "@/lib/auth";
 import { todayLocalIso } from "@/app/shared/isoDate";
 import { PLACEABLE_TIERS } from "../types";
 import type { Capacities } from "../types";
@@ -7,7 +8,7 @@ import type { SeriesParent, TierMoveFull, TierStatBook } from "./types";
 
 export const dynamic = "force-dynamic";
 
-async function getPlacedBooks(): Promise<TierStatBook[]> {
+async function getPlacedBooks(userId: string): Promise<TierStatBook[]> {
   const { rows } = await pool.query<TierStatBook>(
     `select b.book_id, b.title, b.cover_url, bt.tier, to_char(bt.placed_at, 'YYYY-MM-DD"T"HH24:MI:SS') as placed_at,
             b.author, b.author_id::int as author_id, b.series, b.genre, b.format_type,
@@ -16,14 +17,17 @@ async function getPlacedBooks(): Promise<TierStatBook[]> {
             to_char(b.date_started, 'YYYY-MM-DD') as date_started,
             to_char(b.date_finished, 'YYYY-MM-DD') as date_finished
      from book_tiers bt
-     join books b on b.book_id = bt.book_id`
+     join books b on b.book_id = bt.book_id
+     where bt.user_id = $1`,
+    [userId]
   );
   return rows;
 }
 
-async function getSettings(): Promise<{ capacities: Capacities; fillCompleted: boolean }> {
+async function getSettings(userId: string): Promise<{ capacities: Capacities; fillCompleted: boolean }> {
   const { rows } = await pool.query<{ key: string; value: string }>(
-    `select key, value from app_settings where key like 'tier_%'`
+    `select key, value from app_settings where user_id = $1 and key like 'tier_%'`,
+    [userId]
   );
   const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   const capacities = {} as Capacities;
@@ -36,19 +40,24 @@ async function getSettings(): Promise<{ capacities: Capacities; fillCompleted: b
 // that's ever happened, and ascending order makes the eviction-pairing
 // heuristic (see movementStatsMath.ts) and per-book "current tier since"
 // lookups easy to build in one linear pass.
-async function getAllTierMoves(): Promise<TierMoveFull[]> {
+async function getAllTierMoves(userId: string): Promise<TierMoveFull[]> {
   const { rows } = await pool.query<TierMoveFull>(
     `select tm.id, tm.book_id, b.title, b.cover_url, b.score::float8 as score, tm.from_tier, tm.to_tier,
             to_char(tm.moved_at, 'YYYY-MM-DD"T"HH24:MI:SS.US') as moved_at
      from tier_moves tm
      join books b on b.book_id = tm.book_id
-     order by tm.moved_at asc, tm.id asc`
+     where tm.user_id = $1
+     order by tm.moved_at asc, tm.id asc`,
+    [userId]
   );
   return rows;
 }
 
-async function getTotalFinished(): Promise<number> {
-  const { rows } = await pool.query<{ n: number }>(`select count(*)::int as n from books where date_finished is not null`);
+async function getTotalFinished(userId: string): Promise<number> {
+  const { rows } = await pool.query<{ n: number }>(
+    `select count(*)::int as n from books where user_id = $1 and date_finished is not null`,
+    [userId]
+  );
   return rows[0].n;
 }
 
@@ -58,7 +67,8 @@ async function getSeriesParents(): Promise<SeriesParent[]> {
 }
 
 export default async function TierStatsPage() {
-  const settings = await getSettings();
+  const userId = await requireUserId();
+  const settings = await getSettings(userId);
 
   if (!settings.fillCompleted) {
     return (
@@ -73,9 +83,9 @@ export default async function TierStatsPage() {
   }
 
   const [books, moves, totalFinished, seriesParents] = await Promise.all([
-    getPlacedBooks(),
-    getAllTierMoves(),
-    getTotalFinished(),
+    getPlacedBooks(userId),
+    getAllTierMoves(userId),
+    getTotalFinished(userId),
     getSeriesParents(),
   ]);
 

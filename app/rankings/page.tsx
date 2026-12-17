@@ -1,4 +1,5 @@
 import { pool } from "@/lib/db";
+import { requireUserId } from "@/lib/auth";
 import { getAllBookHonours, getSealedYears } from "../weesels/data";
 import { todayLocalIso } from "../shared/isoDate";
 import { computeAdjustmentWindow } from "../shared/adjustmentWindow";
@@ -12,36 +13,39 @@ export const dynamic = "force-dynamic";
 
 const YEARS = [2023, 2024, 2025, 2026];
 
-async function getHoldingCount(): Promise<number> {
-  const { rows } = await pool.query<{ n: number }>(`select count(*)::int as n from book_tiers where tier = 'holding'`);
+async function getHoldingCount(userId: string): Promise<number> {
+  const { rows } = await pool.query<{ n: number }>(
+    `select count(*)::int as n from book_tiers where user_id = $1 and tier = 'holding'`,
+    [userId]
+  );
   return rows[0].n;
 }
 
-async function getRankingsData(): Promise<Record<number, YearData>> {
+async function getRankingsData(userId: string): Promise<Record<number, YearData>> {
   const [rankedRes, unrankedRes, movementsRes] = await Promise.all([
     pool.query<RankedRow & { year: number }>(
       `select br.year, br.rank, br.book_id, br.title, br.score::float8 as score, br.had_star,
               b.author, b.author_id::int as author_id, b.cover_url
        from book_rankings br
        left join books b on b.book_id = br.book_id
-       where br.year = any($1)
+       where br.user_id = $2 and br.year = any($1)
        order by br.year asc, br.rank asc`,
-      [YEARS]
+      [YEARS, userId]
     ),
     pool.query<UnrankedRow & { year: number }>(
       `select b.book_id, b.year_read as year, b.title, b.author, b.author_id::int as author_id, b.cover_url, b.score::float8 as score
        from books b
-       where b.year_read = any($1)
+       where b.user_id = $2 and b.year_read = any($1)
          and not exists (select 1 from book_rankings br where br.book_id = b.book_id)
        order by b.year_read asc, b.title asc`,
-      [YEARS]
+      [YEARS, userId]
     ),
     pool.query<{ book_id: number; year: number; old_rank: number | null; new_rank: number }>(
       `select distinct on (book_id, year) book_id, year, old_rank, new_rank
        from rank_changes
-       where year = any($1)
+       where user_id = $2 and year = any($1)
        order by book_id, year, changed_at desc`,
-      [YEARS]
+      [YEARS, userId]
     ),
   ]);
 
@@ -63,7 +67,7 @@ async function getRankingsData(): Promise<Record<number, YearData>> {
 // migration 0025). isOpen is passed in rather than derived here, since only
 // one year (computeAdjustmentWindow's target) is ever actually open at a
 // time -- every other year calling this is always closed/read-only.
-async function getAdjustmentWindowDataForYear(year: number, isOpen: boolean): Promise<AdjustmentWindowData> {
+async function getAdjustmentWindowDataForYear(userId: string, year: number, isOpen: boolean): Promise<AdjustmentWindowData> {
   const { rows } = await pool.query<{
     kind: "rank" | "score";
     book_id: number;
@@ -77,15 +81,15 @@ async function getAdjustmentWindowDataForYear(year: number, isOpen: boolean): Pr
             rc.reason, to_char(rc.changed_at, 'YYYY-MM-DD"T"HH24:MI:SS') as changed_at
      from rank_changes rc
      join books b on b.book_id = rc.book_id
-     where rc.year = $1 and rc.reason is not null
+     where rc.user_id = $2 and rc.year = $1 and rc.reason is not null
      union all
      select 'score' as kind, sc.book_id, b.title, sc.old_score::float8 as old_val, sc.new_score::float8 as new_val,
             sc.reason, to_char(sc.changed_at, 'YYYY-MM-DD"T"HH24:MI:SS') as changed_at
      from score_changes sc
      join books b on b.book_id = sc.book_id
-     where sc.year = $1 and sc.reason is not null
+     where sc.user_id = $2 and sc.year = $1 and sc.reason is not null
      order by changed_at desc`,
-    [year]
+    [year, userId]
   );
 
   const usedCount = new Set(rows.map((r) => r.book_id)).size;
@@ -102,27 +106,28 @@ async function getAdjustmentWindowDataForYear(year: number, isOpen: boolean): Pr
 // computeAdjustmentWindow's single target year ever got fetched at all, so
 // every other past year's tab had nothing to render regardless of whether
 // it actually had adjustment history logged.
-async function getAdjustmentWindows(today: string): Promise<Record<number, AdjustmentWindowData>> {
+async function getAdjustmentWindows(userId: string, today: string): Promise<Record<number, AdjustmentWindowData>> {
   const live = computeAdjustmentWindow(today);
   const eligibleYears = YEARS.filter((year) => year <= live.year);
   const results = await Promise.all(
-    eligibleYears.map((year) => getAdjustmentWindowDataForYear(year, year === live.year && live.isOpen))
+    eligibleYears.map((year) => getAdjustmentWindowDataForYear(userId, year, year === live.year && live.isOpen))
   );
   return Object.fromEntries(results.map((r) => [r.year, r]));
 }
 
 export default async function RankingsPage() {
+  const userId = await requireUserId();
   const today = todayLocalIso();
   const [data, bookHonours, sealedYears, seriesData, mainSeriesData, subSeriesData, adjustmentWindows, holdingCount] =
     await Promise.all([
-      getRankingsData(),
+      getRankingsData(userId),
       getAllBookHonours(),
       getSealedYears(),
-      getSeriesRankingsData(SERIES_LIST_NAMES[0]),
-      getSeriesRankingsData(SERIES_LIST_NAMES[1]),
-      getSeriesRankingsData(SERIES_LIST_NAMES[2]),
-      getAdjustmentWindows(today),
-      getHoldingCount(),
+      getSeriesRankingsData(userId, SERIES_LIST_NAMES[0]),
+      getSeriesRankingsData(userId, SERIES_LIST_NAMES[1]),
+      getSeriesRankingsData(userId, SERIES_LIST_NAMES[2]),
+      getAdjustmentWindows(userId, today),
+      getHoldingCount(userId),
     ]);
   const currentYear = new Date().getFullYear();
   const defaultYear = YEARS.includes(currentYear) ? currentYear : YEARS[YEARS.length - 1];

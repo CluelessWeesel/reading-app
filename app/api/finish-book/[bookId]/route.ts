@@ -72,22 +72,22 @@ export async function POST(
     if (fillRows[0]?.value === "true") {
       const { rows: holdingRows } = await client.query(
         `select coalesce(max(bt.position), -1) + 1 as next_position
-         from book_tiers bt join books b on b.book_id = bt.book_id
-         where bt.tier = 'holding' and b.user_id = $1`,
+         from book_tiers
+         where user_id = $1 and tier = 'holding'`,
         [user.id]
       );
       // on conflict do nothing guards a book that somehow already has a
       // tier row (a re-finish, say) -- only log/report the drop if the
       // insert actually happened, so a no-op doesn't get double-counted.
       const { rowCount } = await client.query(
-        `insert into book_tiers (book_id, tier, position) values ($1, 'holding', $2)
+        `insert into book_tiers (user_id, book_id, tier, position) values ($3, $1, 'holding', $2)
          on conflict (book_id) do nothing`,
-        [bookIdNum, holdingRows[0].next_position]
+        [bookIdNum, holdingRows[0].next_position, user.id]
       );
       if (rowCount) {
         await client.query(
-          `insert into tier_moves (book_id, from_tier, to_tier) values ($1, null, 'holding')`,
-          [bookIdNum]
+          `insert into tier_moves (user_id, book_id, from_tier, to_tier) values ($2, $1, null, 'holding')`,
+          [bookIdNum, user.id]
         );
         addedToHolding = true;
       }

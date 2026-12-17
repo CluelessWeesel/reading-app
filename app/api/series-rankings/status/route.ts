@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 import { SERIES_LIST_NAMES, STATUS_FLAGS } from "@/app/rankings/types";
 
 // Editing status_flag is independent of rank -- a series can flip between
@@ -8,6 +9,8 @@ import { SERIES_LIST_NAMES, STATUS_FLAGS } from "@/app/rankings/types";
 // touches series_rank_changes (mirrors how book_rankings' other fields like
 // score/had_star aren't logged either -- only rank moves are).
 export async function PATCH(request: NextRequest) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
@@ -26,8 +29,8 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const { rowCount } = await pool.query(
-      `update series_rankings set status_flag = $1 where list_name = $2 and series = $3`,
-      [status_flag, list_name, series]
+      `update series_rankings set status_flag = $1 where user_id = $4 and list_name = $2 and series = $3`,
+      [status_flag, list_name, series, user.id]
     );
     if (rowCount === 0) {
       return NextResponse.json({ error: "Series is not in that list." }, { status: 404 });

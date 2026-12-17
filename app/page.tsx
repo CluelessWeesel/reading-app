@@ -322,10 +322,10 @@ async function getFavoritePrompt(userId: string): Promise<{ question: string; co
   return rows[0] ?? null;
 }
 
-async function getSeriesRankingRows(): Promise<{ series: string; rank: number; status_flag: string }[]> {
+async function getSeriesRankingRows(userId: string): Promise<{ series: string; rank: number; status_flag: string }[]> {
   const { rows } = await pool.query<{ series: string; rank: number; status_flag: string }>(
-    `select series, rank, status_flag from series_rankings where list_name = $1`,
-    [SERIES_LIST_NAMES[0]]
+    `select series, rank, status_flag from series_rankings where user_id = $2 and list_name = $1`,
+    [SERIES_LIST_NAMES[0], userId]
   );
   return rows;
 }
@@ -430,7 +430,7 @@ export default async function HomePage() {
     getOldestTbr(userId, true),
     getRecentRankMoves(userId, today),
     getPredictionCandidates(userId),
-    getSeriesRankingRows(),
+    getSeriesRankingRows(userId),
     getPercentiles(userId),
     getRecapStoryId(lastCompletedMonth(today)),
     getWrappedBannerInfo(currentYear),

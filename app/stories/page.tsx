@@ -24,9 +24,9 @@ export default async function StoriesPage() {
     getStories(),
     getGatewayGraphRows(userId),
     getGatewayGraphTbrRows(userId),
-    getBookGraphPlacements(),
-    getGatewayNodePlacements(),
-    getGatewayNodePhotos(),
+    getBookGraphPlacements(userId),
+    getGatewayNodePlacements(userId),
+    getGatewayNodePhotos(userId),
   ]);
 
   return (

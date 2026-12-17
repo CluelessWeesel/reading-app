@@ -44,15 +44,16 @@ type SeriesStats = { books_read: number; score_sum: number; score_count: number 
 // sum/count (not a pre-averaged value) so a rollup across a family of
 // series names can be combined into one correct weighted average rather
 // than an average-of-averages.
-async function getAllSeriesBookStats(): Promise<Map<string, SeriesStats>> {
+async function getAllSeriesBookStats(userId: string): Promise<Map<string, SeriesStats>> {
   const { rows } = await pool.query<{ series: string; books_read: number; score_count: number; score_sum: number }>(
     `select series,
             count(*) filter (where status is distinct from 'reading')::int as books_read,
             count(score) filter (where status is distinct from 'reading')::int as score_count,
             coalesce(sum(score) filter (where status is distinct from 'reading'), 0)::float8 as score_sum
      from books
-     where series is not null
-     group by series`
+     where user_id = $1 and series is not null
+     group by series`,
+    [userId]
   );
   return new Map(rows.map((r) => [r.series, { books_read: r.books_read, score_sum: r.score_sum, score_count: r.score_count }]));
 }
@@ -64,23 +65,25 @@ const IGNORED_SERIES = ["Westeros"];
 // parent in the series table and isn't ranked yet. New rows go at the
 // bottom as Not Complete. Series with a parent are left for manual adding.
 // The Sub list also skips any series that is itself a parent of other
-// series, since those belong in Main only.
-async function addMissingSeries(listName: SeriesListName): Promise<void> {
+// series, since those belong in Main only. Per user: only that reader's own
+// books' series are added, to their own list.
+async function addMissingSeries(userId: string, listName: SeriesListName): Promise<void> {
   const isSubList = listName === SERIES_LIST_NAMES[2];
   await pool.query(
-    `insert into series_rankings (list_name, rank, series, status_flag)
-     select $1::text,
-            (select coalesce(max(rank), 0) from series_rankings where list_name = $1::text)
+    `insert into series_rankings (user_id, list_name, rank, series, status_flag)
+     select $4::uuid,
+            $1::text,
+            (select coalesce(max(rank), 0) from series_rankings where user_id = $4::uuid and list_name = $1::text)
               + row_number() over (order by s.series),
             s.series,
             'Not Complete'
      from (
        select distinct series from books
-       where series is not null and trim(series) <> ''
+       where user_id = $4::uuid and series is not null and trim(series) <> ''
      ) s
      where not exists (
              select 1 from series_rankings r
-             where r.list_name = $1::text and r.series = s.series
+             where r.user_id = $4::uuid and r.list_name = $1::text and r.series = s.series
            )
        and not exists (
              select 1 from series p
@@ -91,22 +94,22 @@ async function addMissingSeries(listName: SeriesListName): Promise<void> {
        and ($2::boolean = false or not exists (
              select 1 from series c where c.parent_series = s.series
            ))`,
-    [listName, isSubList, IGNORED_SERIES]
+    [listName, isSubList, IGNORED_SERIES, userId]
   );
 }
 
 // "Books read" excludes in-progress reads, matching the convention already
 // used for library counts (app/library/page.tsx).
-export async function getSeriesRankingsData(listName: SeriesListName): Promise<SeriesRankedRow[]> {
-  await addMissingSeries(listName);
+export async function getSeriesRankingsData(userId: string, listName: SeriesListName): Promise<SeriesRankedRow[]> {
+  await addMissingSeries(userId, listName);
 
   const { rows } = await pool.query<{ rank: number; series: string; status_flag: StatusFlag }>(
-    `select rank, series, status_flag from series_rankings where list_name = $1 order by rank asc`,
-    [listName]
+    `select rank, series, status_flag from series_rankings where user_id = $2 and list_name = $1 order by rank asc`,
+    [listName, userId]
   );
   if (rows.length === 0) return [];
 
-  const [childrenOf, statsByName] = await Promise.all([getSeriesChildrenMap(), getAllSeriesBookStats()]);
+  const [childrenOf, statsByName] = await Promise.all([getSeriesChildrenMap(), getAllSeriesBookStats(userId)]);
 
   return rows.map((r) => {
     const family = [r.series, ...descendantsOf(r.series, childrenOf)];

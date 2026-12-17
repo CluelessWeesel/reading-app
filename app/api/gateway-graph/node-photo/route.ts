@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 
 // Sets (or, with a null/blank URL, clears) a person/source root's photo.
 // Keyed by node key rather than an id, same as place-node -- these roots
 // are only free text on books/tbr, with no row of their own.
 export async function PATCH(request: NextRequest) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
@@ -22,12 +25,12 @@ export async function PATCH(request: NextRequest) {
   try {
     if (photoUrl) {
       await pool.query(
-        `insert into gateway_node_photos (node_key, photo_url) values ($1, $2)
-         on conflict (node_key) do update set photo_url = excluded.photo_url`,
-        [node_key, photoUrl]
+        `insert into gateway_node_photos (user_id, node_key, photo_url) values ($3, $1, $2)
+         on conflict (user_id, node_key) do update set photo_url = excluded.photo_url`,
+        [node_key, photoUrl, user.id]
       );
     } else {
-      await pool.query(`delete from gateway_node_photos where node_key = $1`, [node_key]);
+      await pool.query(`delete from gateway_node_photos where user_id = $2 and node_key = $1`, [node_key, user.id]);
     }
     return NextResponse.json({ node_key, photo_url: photoUrl });
   } catch (err) {

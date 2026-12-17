@@ -18,14 +18,15 @@
 // to place manually.
 //
 // Usage:
-//   npm run seed:gateway-tree-placement            -- dry run, prints the report
-//   npm run seed:gateway-tree-placement -- --write  -- applies in one transaction
+//   npm run seed:gateway-tree-placement -- --user=you@example.com            -- dry run, prints the report
+//   npm run seed:gateway-tree-placement -- --user=you@example.com --write    -- applies in one transaction
 
 import { config } from "dotenv";
 import path from "node:path";
 import { Pool } from "pg";
 import { computeGatewayGraph, type GatewayBookRow } from "../app/stories/gatewayGraph/math";
 import { dateToY, earliestDateInSubtree } from "../app/stories/gatewayGraph/arrangeMath";
+import { scriptUserId } from "./lib/scriptUser";
 
 config({ path: path.join(process.cwd(), ".env.local") });
 
@@ -46,12 +47,15 @@ const PX_PER_LEAF = 140;
 const BAND_GAP = 80;
 
 async function main() {
+  const userId = await scriptUserId(pool);
   const { rows } = await pool.query<GatewayBookRow>(
     `select book_id, title, author, cover_url, genre, score::float8 as score, page_count,
             to_char(date_finished, 'YYYY-MM-DD') as date_finished,
             gateway_book_id, gateway_person, gateway_source,
             to_char(gateway_checked_at, 'YYYY-MM-DD"T"HH24:MI:SS') as gateway_checked_at
-     from books`
+     from books
+     where user_id = $1`,
+    [userId]
   );
 
   // TBR rows deliberately omitted -- TBR leaves aren't seeded/placed in v1.
@@ -125,14 +129,16 @@ async function main() {
     await client.query("BEGIN");
     for (const b of bookSeeds) {
       await client.query(
-        `insert into book_graph_placement (book_id, x) values ($1, $2) on conflict (book_id) do update set x = excluded.x`,
-        [b.book_id, b.x]
+        `insert into book_graph_placement (user_id, book_id, x) values ($3, $1, $2)
+         on conflict (book_id) do update set x = excluded.x where book_graph_placement.user_id = excluded.user_id`,
+        [b.book_id, b.x, userId]
       );
     }
     for (const n of nodeSeeds) {
       await client.query(
-        `insert into gateway_node_placement (node_key, x, y) values ($1, $2, $3) on conflict (node_key) do update set x = excluded.x, y = excluded.y`,
-        [n.node_key, n.x, n.y]
+        `insert into gateway_node_placement (user_id, node_key, x, y) values ($4, $1, $2, $3)
+         on conflict (user_id, node_key) do update set x = excluded.x, y = excluded.y`,
+        [n.node_key, n.x, n.y, userId]
       );
     }
     await client.query("COMMIT");

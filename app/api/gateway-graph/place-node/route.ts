@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 
 // Person/source roots have no date of their own (unlike books), so unlike
 // place-book this always upserts BOTH x and y together -- there's no
 // "locked axis" here, the whole point is a free 2D drag.
 export async function POST(request: NextRequest) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
@@ -20,10 +23,10 @@ export async function POST(request: NextRequest) {
 
   try {
     const { rows } = await pool.query(
-      `insert into gateway_node_placement (node_key, x, y) values ($1, $2, $3)
-       on conflict (node_key) do update set x = excluded.x, y = excluded.y
+      `insert into gateway_node_placement (user_id, node_key, x, y) values ($4, $1, $2, $3)
+       on conflict (user_id, node_key) do update set x = excluded.x, y = excluded.y
        returning node_key, x::float8 as x, y::float8 as y`,
-      [node_key, x, y]
+      [node_key, x, y, user.id]
     );
     return NextResponse.json(rows[0]);
   } catch (err) {

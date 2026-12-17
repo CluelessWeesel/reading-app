@@ -1,4 +1,5 @@
 import { pool } from "@/lib/db";
+import { requireUserId } from "@/lib/auth";
 import { TierBoardShell } from "./TierBoardShell";
 import { PLACEABLE_TIERS } from "./types";
 import type { Capacities, QueueBook, TierBoardData, TierId, TierMove } from "./types";
@@ -16,13 +17,15 @@ type BoardRow = {
   score: number | null;
 };
 
-async function getBoard(): Promise<TierBoardData> {
+async function getBoard(userId: string): Promise<TierBoardData> {
   const { rows } = await pool.query<BoardRow>(
     `select bt.book_id, bt.tier, bt.position, b.title, b.author, b.author_id::int as author_id,
             b.cover_url, b.score::float8 as score
      from book_tiers bt
      join books b on b.book_id = bt.book_id
-     order by bt.tier, bt.position asc`
+     where bt.user_id = $1
+     order by bt.tier, bt.position asc`,
+    [userId]
   );
   const board: TierBoardData = { S: [], A: [], B: [], C: [], D: [], E: [], F: [], holding: [] };
   for (const r of rows) {
@@ -39,9 +42,10 @@ async function getBoard(): Promise<TierBoardData> {
   return board;
 }
 
-async function getSettings(): Promise<{ capacities: Capacities; fillCompleted: boolean }> {
+async function getSettings(userId: string): Promise<{ capacities: Capacities; fillCompleted: boolean }> {
   const { rows } = await pool.query<{ key: string; value: string }>(
-    `select key, value from app_settings where key like 'tier_%'`
+    `select key, value from app_settings where user_id = $1 and key like 'tier_%'`,
+    [userId]
   );
   const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   const capacities = {} as Capacities;
@@ -56,13 +60,14 @@ async function getSettings(): Promise<{ capacities: Capacities; fillCompleted: b
 // tied score, the order is random, not reading order -- otherwise books
 // finished close together (a series binge, say) would surface back-to-back
 // and bias the early placements toward whatever mood that stretch was in.
-async function getUnfilledQueue(): Promise<QueueBook[]> {
+async function getUnfilledQueue(userId: string): Promise<QueueBook[]> {
   const { rows } = await pool.query<QueueBook>(
     `select b.book_id, b.title, b.author, b.cover_url, b.score::float8 as score
      from books b
-     where b.date_finished is not null
+     where b.user_id = $1 and b.date_finished is not null
        and not exists (select 1 from book_tiers bt where bt.book_id = b.book_id)
-     order by b.score desc nulls last, random()`
+     order by b.score desc nulls last, random()`,
+    [userId]
   );
   return rows;
 }
@@ -70,15 +75,16 @@ async function getUnfilledQueue(): Promise<QueueBook[]> {
 // Latest N moves regardless of kind -- includes a book's very first entry
 // onto the board (from_tier null), since "The Blade Itself entered Holding"
 // is still a real, recent event worth showing.
-async function getRecentMoves(limit = 20): Promise<TierMove[]> {
+async function getRecentMoves(userId: string, limit = 20): Promise<TierMove[]> {
   const { rows } = await pool.query<TierMove>(
     `select tm.id, tm.book_id, b.title, b.cover_url, tm.from_tier, tm.to_tier,
             to_char(tm.moved_at, 'YYYY-MM-DD') as moved_at, tm.note
      from tier_moves tm
      join books b on b.book_id = tm.book_id
+     where tm.user_id = $2
      order by tm.moved_at desc
      limit $1`,
-    [limit]
+    [limit, userId]
   );
   return rows;
 }
@@ -87,23 +93,25 @@ async function getRecentMoves(limit = 20): Promise<TierMove[]> {
 // the climbers/fallers panel filters this down to 6 vs 12 months client-
 // side rather than re-querying, and a book's very first placement isn't a
 // "climb" in the sense this panel means.
-async function getReclassifications(): Promise<TierMove[]> {
+async function getReclassifications(userId: string): Promise<TierMove[]> {
   const { rows } = await pool.query<TierMove>(
     `select tm.id, tm.book_id, b.title, b.cover_url, tm.from_tier, tm.to_tier,
             to_char(tm.moved_at, 'YYYY-MM-DD') as moved_at, tm.note
      from tier_moves tm
      join books b on b.book_id = tm.book_id
-     where tm.from_tier is not null and tm.moved_at >= now() - interval '12 months'
-     order by tm.moved_at desc`
+     where tm.user_id = $1 and tm.from_tier is not null and tm.moved_at >= now() - interval '12 months'
+     order by tm.moved_at desc`,
+    [userId]
   );
   return rows;
 }
 
 export default async function TiersPage() {
-  const [board, settings] = await Promise.all([getBoard(), getSettings()]);
-  const queue = settings.fillCompleted ? [] : await getUnfilledQueue();
+  const userId = await requireUserId();
+  const [board, settings] = await Promise.all([getBoard(userId), getSettings(userId)]);
+  const queue = settings.fillCompleted ? [] : await getUnfilledQueue(userId);
   const [recentMoves, reclassifications] = settings.fillCompleted
-    ? await Promise.all([getRecentMoves(), getReclassifications()])
+    ? await Promise.all([getRecentMoves(userId), getReclassifications(userId)])
     : [[], []];
 
   return (

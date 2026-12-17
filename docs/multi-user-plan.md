@@ -108,6 +108,10 @@ Suggested pattern to make forgetting the filter harder: a small `lib/userDb.ts` 
 - Settings pages so users can edit their own prompts and categories.
 - Decide edit rules for shared authors, narrators and series.
 - Check every page works for a brand-new user with zero books (empty states, divide-by-zero in stats, charts with no data).
+- Known new-account gaps found while scoping chunk 2:
+  - Tier board: capacities are a percentage of books already placed, so with zero placed every tier has capacity 0 and the first book can't be placed. New accounts also need default `tier_capacity_*` settings.
+  - Home and stats hard-code `YEARS = [2023, 2024, 2025, 2026]` and `START_DATE = "2023-01-01"` (the owner's history); these should come from each user's own data.
+  - Ranking list ids: the owner's lists are `list_1`..`list_4`; new users get `year-<Y>` ids minted on first insert (works, just inconsistent naming).
 - Automatic cover lookup and photo upload (see "Pictures" below), so family members never have to deal with image links.
 
 ### Chunk 4: sharing, privacy and account deletion

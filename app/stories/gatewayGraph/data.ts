@@ -30,27 +30,31 @@ export async function getGatewayGraphTbrRows(userId: string): Promise<TbrGateway
   return rows;
 }
 
-export async function getBookGraphPlacements(): Promise<BookPlacementRow[]> {
+export async function getBookGraphPlacements(userId: string): Promise<BookPlacementRow[]> {
   const { rows } = await pool.query<BookPlacementRow>(
     `select book_id, x::float8 as x, edge_curved,
             edge_control_dx::float8 as edge_control_dx, edge_control_dy::float8 as edge_control_dy,
             edge_control2_dx::float8 as edge_control2_dx, edge_control2_dy::float8 as edge_control2_dy
-     from book_graph_placement`
+     from book_graph_placement
+     where user_id = $1`,
+    [userId]
   );
   return rows;
 }
 
-export async function getGatewayNodePlacements(): Promise<NodePlacementRow[]> {
+export async function getGatewayNodePlacements(userId: string): Promise<NodePlacementRow[]> {
   const { rows } = await pool.query<NodePlacementRow>(
-    `select node_key, x::float8 as x, y::float8 as y from gateway_node_placement`
+    `select node_key, x::float8 as x, y::float8 as y from gateway_node_placement where user_id = $1`,
+    [userId]
   );
   return rows;
 }
 
 // node_key -> photo URL, for person/source roots that have one set.
-export async function getGatewayNodePhotos(): Promise<Record<string, string>> {
+export async function getGatewayNodePhotos(userId: string): Promise<Record<string, string>> {
   const { rows } = await pool.query<{ node_key: string; photo_url: string }>(
-    `select node_key, photo_url from gateway_node_photos`
+    `select node_key, photo_url from gateway_node_photos where user_id = $1`,
+    [userId]
   );
   return Object.fromEntries(rows.map((r) => [r.node_key, r.photo_url]));
 }
