@@ -11,13 +11,13 @@
 //
 // Usage:
 //   npm run backfill:wrapped                        -- dry run, lists years
-//   npm run backfill:wrapped -- --write              -- regenerates each year
-//   npm run backfill:wrapped -- --write --base-url=https://example.com
+//   npm run backfill:wrapped -- --write --user=you@example.com   -- regenerates each year
+//   npm run backfill:wrapped -- --write --user=you@example.com --base-url=https://example.com
 
 import { config } from "dotenv";
 import path from "node:path";
 import pg from "pg";
-import { SITE_AUTH_COOKIE, getExpectedAuthCookieValue } from "../lib/sitePasscode";
+import { appSessionCookie } from "./lib/appSession";
 
 config({ path: path.join(process.cwd(), ".env.local") });
 
@@ -25,11 +25,17 @@ const WRITE = process.argv.includes("--write");
 const baseUrlArg = process.argv.find((a) => a.startsWith("--base-url="));
 const BASE_URL = baseUrlArg ? baseUrlArg.split("=")[1] : "http://localhost:3000";
 
-const authCookieValue = getExpectedAuthCookieValue();
-if (WRITE && !authCookieValue) {
-  throw new Error("SITE_PASSCODE is not set in .env.local -- can't authenticate against the running app.");
+const userArg = process.argv.find((a) => a.startsWith("--user="));
+const USER_EMAIL = userArg ? userArg.split("=")[1] : null;
+if (WRITE && !USER_EMAIL) {
+  throw new Error("Pass --user=<email> -- the account to generate stories as.");
 }
-const COOKIE_HEADER = authCookieValue ? `${SITE_AUTH_COOKIE}=${authCookieValue}` : "";
+// Minted once, on first use, so a dry run never touches Supabase Auth.
+let cookieHeader: Promise<string> | null = null;
+function sessionCookie(): Promise<string> {
+  cookieHeader ??= appSessionCookie(USER_EMAIL!);
+  return cookieHeader;
+}
 
 const APP_START_YEAR = 2023;
 
@@ -78,7 +84,7 @@ async function main() {
     try {
       const res = await fetch(`${BASE_URL}/api/stories/generate`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Cookie: COOKIE_HEADER },
+        headers: { "Content-Type": "application/json", Cookie: await sessionCookie() },
         body: JSON.stringify({ story_type: "wrapped", period: String(year) }),
       });
       if (res.status === 201) {

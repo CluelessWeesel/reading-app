@@ -5,18 +5,18 @@
 // /api/stories/generate route instead, exactly like a normal user action
 // would. Requires the app (dev or prod) to already be running.
 //
-// Every request needs proxy.ts's site_auth cookie (it locks the whole app,
-// API routes included) -- computed here the same way it's set at unlock
-// time, from SITE_PASSCODE in .env.local, rather than a hardcoded value.
+// Every request needs a signed-in session (proxy.ts locks the whole app,
+// API routes included) -- minted for the --user account by
+// scripts/lib/appSession.ts, so no password is needed.
 //
 // Usage:
 //   npm run backfill:recaps                        -- dry run, lists periods
-//   npm run backfill:recaps -- --write              -- generates each missing month
-//   npm run backfill:recaps -- --write --base-url=https://example.com
+//   npm run backfill:recaps -- --write --user=you@example.com   -- generates each missing month
+//   npm run backfill:recaps -- --write --user=you@example.com --base-url=https://example.com
 
 import { config } from "dotenv";
 import path from "node:path";
-import { SITE_AUTH_COOKIE, getExpectedAuthCookieValue } from "../lib/sitePasscode";
+import { appSessionCookie } from "./lib/appSession";
 
 config({ path: path.join(process.cwd(), ".env.local") });
 
@@ -24,11 +24,17 @@ const WRITE = process.argv.includes("--write");
 const baseUrlArg = process.argv.find((a) => a.startsWith("--base-url="));
 const BASE_URL = baseUrlArg ? baseUrlArg.split("=")[1] : "http://localhost:3000";
 
-const authCookieValue = getExpectedAuthCookieValue();
-if (WRITE && !authCookieValue) {
-  throw new Error("SITE_PASSCODE is not set in .env.local -- can't authenticate against the running app.");
+const userArg = process.argv.find((a) => a.startsWith("--user="));
+const USER_EMAIL = userArg ? userArg.split("=")[1] : null;
+if (WRITE && !USER_EMAIL) {
+  throw new Error("Pass --user=<email> -- the account to generate stories as.");
 }
-const COOKIE_HEADER = authCookieValue ? `${SITE_AUTH_COOKIE}=${authCookieValue}` : "";
+// Minted once, on first use, so a dry run never touches Supabase Auth.
+let cookieHeader: Promise<string> | null = null;
+function sessionCookie(): Promise<string> {
+  cookieHeader ??= appSessionCookie(USER_EMAIL!);
+  return cookieHeader;
+}
 
 const APP_START_YEAR = 2023;
 
@@ -77,7 +83,7 @@ async function main() {
     try {
       const res = await fetch(`${BASE_URL}/api/stories/generate`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Cookie: COOKIE_HEADER },
+        headers: { "Content-Type": "application/json", Cookie: await sessionCookie() },
         body: JSON.stringify({ story_type: "recap", period }),
       });
       if (res.status === 201) {

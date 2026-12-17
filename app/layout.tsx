@@ -42,7 +42,7 @@ export default async function RootLayout({
         <ThemeScript />
       </head>
       <body className="bg-texture min-h-full flex flex-col">
-        <NavBar isAdmin={user?.isAdmin ?? false} />
+        <NavBar isAdmin={user?.isAdmin ?? false} displayName={user?.displayName ?? null} />
         {children}
         <NavigationOverlay />
       </body>

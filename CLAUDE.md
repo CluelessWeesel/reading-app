@@ -36,10 +36,13 @@ No browser tool is available in this environment — verify UI work via `curl` a
 ps aux | grep "next dev" | grep -v grep | awk '{print $2}' | xargs -r kill
 nohup npm run dev > /tmp/next-dev.log 2>&1 & disown
 sleep 6
-curl -s -b "site_auth=<value>" http://localhost:3000/some-route
+COOKIE=$(npx tsx scripts/lib/appSession.ts test-a@weeselry.test)
+curl -s -b "$COOKIE" http://localhost:3000/some-route
 ```
 
-Every route, including API routes, is gated by `proxy.ts` on a `site_auth` cookie (see `lib/sitePasscode.ts`) — any script or curl call hitting the app's own HTTP API needs that cookie or gets `{"error":"Locked"}`.
+Every route, including API routes, is gated by `proxy.ts` on a Supabase Auth session — signed out, pages redirect to `/login` and API routes return 401 `{"error":"Not signed in"}`. `scripts/lib/appSession.ts` mints a real session cookie for any account using `SUPABASE_SECRET_KEY` (no password, no email sent); scripts that call the app's API take `--user=<email>` and use it the same way.
+
+Accounts: sign-up is invite-only (open sign-up is switched off in Supabase; `app/api/auth/signup` creates users with the secret key after checking an invite code). Server code gets the signed-in user from `getCurrentUser()` / `requireAdmin()` in `lib/auth.ts` (verified via `getClaims()`, never `getSession()` alone). Dev has two test accounts, `test-a@weeselry.test` and `test-b@weeselry.test` (not admins), for checking one user's view against another's.
 
 Always finish a piece of work with `npx tsc --noEmit` and `npx eslint <touched paths>` — both must be clean (pre-existing unrelated lint debt elsewhere in the repo is expected and not yours to fix incidentally).
 

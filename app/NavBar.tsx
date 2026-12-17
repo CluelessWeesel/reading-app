@@ -20,7 +20,7 @@ const LINKS = [
 ];
 
 // The signed-out pages are full-screen cards with no nav.
-const NO_NAV = new Set(["/unlock", "/login", "/signup", "/forgot-password", "/reset-password", "/request-access"]);
+const NO_NAV = new Set(["/login", "/signup", "/forgot-password", "/reset-password", "/request-access"]);
 
 async function signOut() {
   await createSupabaseBrowserClient().auth.signOut();
@@ -31,7 +31,7 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function NavBar({ isAdmin }: { isAdmin: boolean }) {
+export function NavBar({ isAdmin, displayName }: { isAdmin: boolean; displayName: string | null }) {
   const pathname = usePathname();
   // The menu remembers which page it was opened on rather than a plain
   // boolean, so navigating anywhere closes it without a setState-in-effect.
@@ -66,7 +66,7 @@ export function NavBar({ isAdmin }: { isAdmin: boolean }) {
         <Link href="/" className={`${fraunces.className} mr-2 text-lg font-semibold text-ink-warm no-underline hover:no-underline`}>
           The Weeselry
         </Link>
-        {/* Nine links plus the title, Admin and Sign out need ~1120px on
+        {/* Nine links plus the title, Admin and your name need ~1120px on
             one row, so below xl they collapse into the hamburger menu
             instead of overflowing. */}
         <div className="hidden items-center gap-4 xl:flex">
@@ -93,13 +93,17 @@ export function NavBar({ isAdmin }: { isAdmin: boolean }) {
               Admin
             </Link>
           )}
-          <button
-            type="button"
-            onClick={signOut}
-            className="hidden rounded-full px-3 py-1 text-sm text-ink-warm-muted transition hover:bg-hover hover:text-ink-warm xl:block"
-          >
-            Sign out
-          </button>
+          {displayName && (
+            <Link
+              href="/account"
+              title="Your account"
+              className={`hidden max-w-[140px] truncate rounded-full px-3 py-1 text-sm no-underline transition hover:no-underline xl:block ${
+                isActive(pathname, "/account") ? "bg-accent text-on-accent" : "text-ink-warm-muted hover:text-ink-warm"
+              }`}
+            >
+              {displayName}
+            </Link>
+          )}
           <ThemeToggle />
           <button
             type="button"
@@ -144,6 +148,15 @@ export function NavBar({ isAdmin }: { isAdmin: boolean }) {
                 Admin
               </Link>
             )}
+            <Link
+              href="/account"
+              onClick={() => setOpenOn(null)}
+              className={`rounded-full px-3 py-2 text-sm no-underline transition hover:no-underline ${
+                isActive(pathname, "/account") ? "bg-accent text-on-accent" : "text-ink-warm-muted hover:bg-hover hover:text-ink-warm"
+              }`}
+            >
+              Account
+            </Link>
             <button
               type="button"
               onClick={signOut}
