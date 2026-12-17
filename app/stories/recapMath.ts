@@ -23,7 +23,14 @@ import type {
   WeeselsWatchEntry,
 } from "./types";
 
-export const APP_START_YEAR = 2023;
+// A reader's first tracked year: the year of their first daily log with
+// pages in it -- the same definition as lib/trackingYears.ts, read straight
+// off the (date-ascending) rows these story builders already have. Falls
+// back to the given year when nothing's logged yet.
+export function firstTrackedYear(dailyRows: DailyRow[], fallback: number): number {
+  const first = dailyRows.find((r) => r.pages > 0);
+  return first ? Number(first.date.slice(0, 4)) : fallback;
+}
 
 export type RecapBook = {
   book_id: number;
@@ -99,7 +106,7 @@ function rankAuthorsByPages(books: RecapBook[]): { author: string; pages: number
 // asked two ways (a one-line rank vs. the full bar comparison).
 function computeMonthAcrossYears(dailyRows: DailyRow[], monthNum: number, throughYear: number): { year: number; pages: number }[] {
   const years: number[] = [];
-  for (let yr = APP_START_YEAR; yr <= throughYear; yr++) years.push(yr);
+  for (let yr = firstTrackedYear(dailyRows, throughYear); yr <= throughYear; yr++) years.push(yr);
   return years
     .map((year) => {
       const start = `${year}-${String(monthNum).padStart(2, "0")}-01`;

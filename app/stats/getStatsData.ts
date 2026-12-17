@@ -1,20 +1,19 @@
 import { pool } from "@/lib/db";
 import { todayLocalIso } from "@/app/shared/isoDate";
+import { getTrackingYears } from "@/lib/trackingYears";
 import type { BookSummary, DailyRow, FormatDailyRow, Goal, SeriesParent, TbrEntry } from "./types";
 
 // Shared by /stats and /stats/compare -- same queries, same shapes, so a
 // second scope-comparison view over this data needs zero new SQL.
-export const START_DATE = "2023-01-01";
-export const YEARS = [2023, 2024, 2025, 2026];
 
-async function getDailyRows(userId: string, today: string): Promise<DailyRow[]> {
+async function getDailyRows(userId: string, startDate: string, today: string): Promise<DailyRow[]> {
   const { rows } = await pool.query<DailyRow>(
     `select to_char(date, 'YYYY-MM-DD') as date, sum(pages)::int as pages
      from daily_reading
      where user_id = $3 and date between $1 and $2
      group by date
      order by date asc`,
-    [START_DATE, today, userId]
+    [startDate, today, userId]
   );
   return rows;
 }
@@ -22,14 +21,14 @@ async function getDailyRows(userId: string, today: string): Promise<DailyRow[]> 
 // Only rows written through the /log flow carry a book_id (see migration
 // 0008) -- that's what makes a physical-vs-audio split possible at all,
 // since the format lives on the book, not the daily_reading row itself.
-async function getFormatDailyRows(userId: string, today: string): Promise<FormatDailyRow[]> {
+async function getFormatDailyRows(userId: string, startDate: string, today: string): Promise<FormatDailyRow[]> {
   const { rows } = await pool.query<FormatDailyRow>(
     `select to_char(dr.date, 'YYYY-MM-DD') as date, dr.pages, b.format_type, dr.book_id
      from daily_reading dr
      join books b on b.book_id = dr.book_id
      where dr.user_id = $3 and dr.book_id is not null and dr.date between $1 and $2
      order by dr.date asc`,
-    [START_DATE, today, userId]
+    [startDate, today, userId]
   );
   return rows;
 }
@@ -140,11 +139,12 @@ export type StatsData = {
 export async function getStatsData(userId: string): Promise<StatsData> {
   const today = todayLocalIso();
   const currentYear = Number(today.slice(0, 4));
+  const { startDate, years } = await getTrackingYears(userId, currentYear);
 
   const [dailyRows, formatDailyRows, bookRows, goals, seriesParents, percentiles, allGenres, docCounts, tbrEntries, appSettings] =
     await Promise.all([
-      getDailyRows(userId, today),
-      getFormatDailyRows(userId, today),
+      getDailyRows(userId, startDate, today),
+      getFormatDailyRows(userId, startDate, today),
       getBooks(userId),
       getGoals(userId),
       getSeriesParents(),
@@ -162,5 +162,5 @@ export async function getStatsData(userId: string): Promise<StatsData> {
     promptAnswersCount: docCounts.prompts.get(b.book_id) ?? 0,
   }));
 
-  return { dailyRows, formatDailyRows, books, goals, seriesParents, allGenres, tbrEntries, appSettings, today, currentYear, years: YEARS };
+  return { dailyRows, formatDailyRows, books, goals, seriesParents, allGenres, tbrEntries, appSettings, today, currentYear, years };
 }

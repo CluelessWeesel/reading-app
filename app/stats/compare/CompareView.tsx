@@ -40,13 +40,14 @@ export function CompareView({
   const [leftScope, setLeftScope] = useState<CompareScope>({ kind: "year", year: currentYear });
   const [rightScope, setRightScope] = useState<CompareScope>({ kind: "year", year: currentYear - 1 });
 
+  const trackingStart = `${years[0]}-01-01`;
   const left = useMemo(
-    () => resolveCompareScope(leftScope, { dailyRows, formatDailyRows, books, goals, today, currentYear }),
-    [leftScope, dailyRows, formatDailyRows, books, goals, today, currentYear]
+    () => resolveCompareScope(leftScope, { dailyRows, formatDailyRows, books, goals, today, currentYear, trackingStart }),
+    [leftScope, dailyRows, formatDailyRows, books, goals, today, currentYear, trackingStart]
   );
   const right = useMemo(
-    () => resolveCompareScope(rightScope, { dailyRows, formatDailyRows, books, goals, today, currentYear }),
-    [rightScope, dailyRows, formatDailyRows, books, goals, today, currentYear]
+    () => resolveCompareScope(rightScope, { dailyRows, formatDailyRows, books, goals, today, currentYear, trackingStart }),
+    [rightScope, dailyRows, formatDailyRows, books, goals, today, currentYear, trackingStart]
   );
 
   const leftSeries = useMemo(() => raceSeriesFor(left, dailyRows, today, currentYear), [left, dailyRows, today, currentYear]);

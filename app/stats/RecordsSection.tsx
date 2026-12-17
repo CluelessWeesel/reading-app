@@ -118,6 +118,7 @@ export function RecordsSection({
   onSaveSetting,
   scope,
   currentYear,
+  trackingStart,
 }: {
   books: BookSummary[];
   dailyRows: DailyRow[];
@@ -127,6 +128,7 @@ export function RecordsSection({
   onSaveSetting: (key: string, value: string) => Promise<void>;
   scope: Scope;
   currentYear: number;
+  trackingStart: string;
 }) {
   const today = dailyRows.length > 0 ? dailyRows[dailyRows.length - 1].date : `${currentYear}-01-01`;
   const { start, end } = scopeDateRange(scope, today, currentYear);
@@ -168,10 +170,10 @@ export function RecordsSection({
       tbrEntries,
       birthdayMMDD,
       year: null,
-      start: "2023-01-01",
+      start: trackingStart,
       end: today,
     }),
-    [allTimeBooks, dailyRows, formatDailyRows, tbrEntries, birthdayMMDD, today]
+    [allTimeBooks, dailyRows, formatDailyRows, tbrEntries, birthdayMMDD, today, trackingStart]
   );
 
   function renderSpec(spec: RecordSpec) {

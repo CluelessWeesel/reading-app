@@ -56,14 +56,16 @@ async function getRecapContext(userId: string): Promise<RecapContext> {
       `select to_char(coalesce(owned_added_at, unowned_added_at, created_at), 'YYYY-MM-DD') as added_at from tbr where user_id = $1`,
       [userId]
     ),
-    // Floored at 2023-01-01 -- an old five-star from before this app
-    // tracked anything would inflate the drought record with a gap that
-    // has nothing to do with actual reading rhythm (same floor as home's
-    // own five-star drought widget).
+    // Floored at Jan 1 of the reader's first tracked year (their first
+    // daily log with pages -- see lib/trackingYears.ts) -- an old five-star from before
+    // tracking began would inflate the drought record with a gap that has
+    // nothing to do with actual reading rhythm (same floor as home's own
+    // five-star drought widget).
     pool.query<{ date_finished: string }>(
       `select to_char(date_finished, 'YYYY-MM-DD') as date_finished
        from books
-       where user_id = $1 and score = 5 and date_finished is not null and date_finished >= '2023-01-01'
+       where user_id = $1 and score = 5 and date_finished is not null
+         and date_finished >= coalesce(make_date(extract(year from (select min(date) from daily_reading where user_id = $1 and pages > 0))::int, 1, 1), '-infinity'::date)
        order by date_finished asc`,
       [userId]
     ),

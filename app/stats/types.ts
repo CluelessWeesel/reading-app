@@ -38,7 +38,10 @@ export type SeriesParent = { series: string; parent_series: string | null };
 // (migration 0003) -- real data has ~274 rows with no word count.
 export type TbrEntry = { title: string; author: string | null; word_count: number | null };
 
-export type Scope = { kind: "year"; year: number } | { kind: "all" };
+// "all" carries its own start -- Jan 1 of the reader's first tracked year
+// (see lib/trackingYears.ts) -- so all-time per-day rates are measured from
+// when that reader actually started, not from one fixed date for everyone.
+export type Scope = { kind: "year"; year: number } | { kind: "all"; start: string };
 
 export type ProjectionInfo = { projectedTotal: number; verdict: "on track" | "behind pace" };
 export type PastYearVerdict = { finalTotal: number; verdict: "met" | "missed" };

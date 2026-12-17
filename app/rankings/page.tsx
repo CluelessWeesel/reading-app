@@ -1,5 +1,6 @@
 import { pool } from "@/lib/db";
 import { requireUserId } from "@/lib/auth";
+import { getTrackingYears } from "@/lib/trackingYears";
 import { getAllBookHonours, getSealedYears } from "../weesels/data";
 import { todayLocalIso } from "../shared/isoDate";
 import { computeAdjustmentWindow } from "../shared/adjustmentWindow";
@@ -11,7 +12,6 @@ import type { AdjustmentEvent, AdjustmentWindowData, RankedRow, UnrankedRow, Yea
 
 export const dynamic = "force-dynamic";
 
-const YEARS = [2023, 2024, 2025, 2026];
 
 async function getHoldingCount(userId: string): Promise<number> {
   const { rows } = await pool.query<{ n: number }>(
@@ -21,7 +21,7 @@ async function getHoldingCount(userId: string): Promise<number> {
   return rows[0].n;
 }
 
-async function getRankingsData(userId: string): Promise<Record<number, YearData>> {
+async function getRankingsData(userId: string, YEARS: number[]): Promise<Record<number, YearData>> {
   const [rankedRes, unrankedRes, movementsRes] = await Promise.all([
     pool.query<RankedRow & { year: number }>(
       `select br.year, br.rank, br.book_id, br.title, br.score::float8 as score, br.had_star,
@@ -106,7 +106,11 @@ async function getAdjustmentWindowDataForYear(userId: string, year: number, isOp
 // computeAdjustmentWindow's single target year ever got fetched at all, so
 // every other past year's tab had nothing to render regardless of whether
 // it actually had adjustment history logged.
-async function getAdjustmentWindows(userId: string, today: string): Promise<Record<number, AdjustmentWindowData>> {
+async function getAdjustmentWindows(
+  userId: string,
+  YEARS: number[],
+  today: string
+): Promise<Record<number, AdjustmentWindowData>> {
   const live = computeAdjustmentWindow(today);
   const eligibleYears = YEARS.filter((year) => year <= live.year);
   const results = await Promise.all(
@@ -118,15 +122,16 @@ async function getAdjustmentWindows(userId: string, today: string): Promise<Reco
 export default async function RankingsPage() {
   const userId = await requireUserId();
   const today = todayLocalIso();
+  const { years: YEARS } = await getTrackingYears(userId, Number(today.slice(0, 4)));
   const [data, bookHonours, sealedYears, seriesData, mainSeriesData, subSeriesData, adjustmentWindows, holdingCount] =
     await Promise.all([
-      getRankingsData(userId),
+      getRankingsData(userId, YEARS),
       getAllBookHonours(userId),
       getSealedYears(userId),
       getSeriesRankingsData(userId, SERIES_LIST_NAMES[0]),
       getSeriesRankingsData(userId, SERIES_LIST_NAMES[1]),
       getSeriesRankingsData(userId, SERIES_LIST_NAMES[2]),
-      getAdjustmentWindows(userId, today),
+      getAdjustmentWindows(userId, YEARS, today),
       getHoldingCount(userId),
     ]);
   const currentYear = new Date().getFullYear();

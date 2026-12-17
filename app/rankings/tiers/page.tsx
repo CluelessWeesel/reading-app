@@ -1,8 +1,8 @@
 import { pool } from "@/lib/db";
 import { requireUserId } from "@/lib/auth";
 import { TierBoardShell } from "./TierBoardShell";
-import { PLACEABLE_TIERS } from "./types";
 import type { Capacities, QueueBook, TierBoardData, TierId, TierMove } from "./types";
+import { capacitiesFromSettings } from "./tierMath";
 
 export const dynamic = "force-dynamic";
 
@@ -48,8 +48,7 @@ async function getSettings(userId: string): Promise<{ capacities: Capacities; fi
     [userId]
   );
   const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-  const capacities = {} as Capacities;
-  for (const tier of PLACEABLE_TIERS) capacities[tier] = Number(map[`tier_capacity_${tier.toLowerCase()}`] ?? 0);
+  const capacities = capacitiesFromSettings(map);
   return { capacities, fillCompleted: map.tier_fill_completed === "true" };
 }
 

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { pool } from "@/lib/db";
 import { requireUserId } from "@/lib/auth";
+import { getTrackingYears } from "@/lib/trackingYears";
 import { fraunces } from "@/app/shared/fonts";
 import { getCategories, getWeeselRows } from "@/app/weesels/data";
 import { categoryNameOf, creditedAuthorId } from "@/app/weesels/weeselMath";
@@ -202,6 +203,7 @@ export default async function AuthorDetailPage({ params }: { params: Promise<{ i
   const percentOfEverything = grandTotalPages > 0 ? (totalPages / grandTotalPages) * 100 : null;
 
   const today = todayLocalIso();
+  const { years: trackedYears } = await getTrackingYears(userId, Number(today.slice(0, 4)));
   const minis = computeMinis(books, rankings, author.name, today);
   const scoreArc = computeScoreArc(books);
   const timeline = computeTimeline(books);
@@ -250,7 +252,7 @@ export default async function AuthorDetailPage({ params }: { params: Promise<{ i
             )}
             <div className="rounded-2xl border border-gold bg-surface-1 p-5">
               <h2 className={`${fraunces.className} mb-2 text-lg font-semibold text-ink-warm`}>Reading timeline</h2>
-              <ReadingTimeline points={timeline} />
+              <ReadingTimeline points={timeline} years={trackedYears} />
             </div>
           </div>
         )}

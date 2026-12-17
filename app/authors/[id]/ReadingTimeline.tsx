@@ -5,20 +5,19 @@ import { daysBetweenInclusive } from "@/app/shared/isoDate";
 import { formatDateShort } from "@/app/shared/formatDateShort";
 import type { TimelinePoint } from "./derivedStats";
 
-// Matches the hardcoded year range used elsewhere on the site (/stats,
-// /rankings) so a timeline is comparable in absolute terms across authors.
-const YEARS = [2023, 2024, 2025, 2026];
-
-function xFraction(dateStr: string): number {
+// years is the reader's tracked range (lib/trackingYears.ts) -- the same
+// span /stats and /rankings use -- so a timeline is comparable in absolute
+// terms across authors.
+function xFraction(dateStr: string, years: number[]): number {
   const year = Number(dateStr.slice(0, 4));
-  const yearIndex = YEARS.indexOf(year);
+  const yearIndex = years.indexOf(year);
   if (yearIndex === -1) return 0;
   const dayOfYear = daysBetweenInclusive(`${year}-01-01`, dateStr) - 1;
   const daysInYear = daysBetweenInclusive(`${year}-01-01`, `${year}-12-31`);
-  return (yearIndex + dayOfYear / daysInYear) / YEARS.length;
+  return (yearIndex + dayOfYear / daysInYear) / years.length;
 }
 
-export function ReadingTimeline({ points }: { points: TimelinePoint[] }) {
+export function ReadingTimeline({ points, years }: { points: TimelinePoint[]; years: number[] }) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
   const width = 400;
@@ -32,12 +31,12 @@ export function ReadingTimeline({ points }: { points: TimelinePoint[] }) {
     <div>
       <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className="h-14 w-full text-hairline">
         <line x1={padding} y1={rowY} x2={width - padding} y2={rowY} stroke="currentColor" strokeWidth={1} />
-        {YEARS.map((y, i) => (
+        {years.map((y, i) => (
           <line
             key={y}
-            x1={padding + (i / YEARS.length) * innerW}
+            x1={padding + (i / years.length) * innerW}
             y1={padding / 2}
-            x2={padding + (i / YEARS.length) * innerW}
+            x2={padding + (i / years.length) * innerW}
             y2={height - padding / 2}
             stroke="currentColor"
             strokeWidth={1}
@@ -45,7 +44,7 @@ export function ReadingTimeline({ points }: { points: TimelinePoint[] }) {
           />
         ))}
         {points.map((p, i) => {
-          const cx = padding + xFraction(p.date_finished) * innerW;
+          const cx = padding + xFraction(p.date_finished, years) * innerW;
           return (
             <g key={p.book_id}>
               <circle
@@ -68,7 +67,7 @@ export function ReadingTimeline({ points }: { points: TimelinePoint[] }) {
         })}
       </svg>
       <div className="flex justify-between text-[10px] text-ink-warm-faint">
-        {YEARS.map((y) => (
+        {years.map((y) => (
           <span key={y}>{y}</span>
         ))}
       </div>

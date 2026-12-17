@@ -134,7 +134,7 @@ export function StatsView({
           ))}
           <button
             type="button"
-            onClick={() => setScope({ kind: "all" })}
+            onClick={() => setScope({ kind: "all", start: `${years[0]}-01-01` })}
             aria-pressed={scope.kind === "all"}
             className={`rounded-full px-4 py-1.5 text-sm font-medium transition ${
               scope.kind === "all"
@@ -222,6 +222,7 @@ export function StatsView({
               onSaveSetting={handleSaveSetting}
               scope={scope}
               currentYear={currentYear}
+              trackingStart={`${years[0]}-01-01`}
             />
           </>
         )}

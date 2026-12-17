@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { fraunces } from "../shared/fonts";
 import { requireUserId } from "@/lib/auth";
+import { getTrackingYears } from "@/lib/trackingYears";
 import { getCategories, getSealedYears, getWeeselRows } from "./data";
 import { HallOfFame } from "./HallOfFame";
 import { SeasonTracker } from "./SeasonTracker";
@@ -14,8 +15,6 @@ import {
 } from "./weeselMath";
 
 export const dynamic = "force-dynamic";
-
-const YEARS = [2023, 2024, 2025, 2026];
 
 export default async function WeeselsPage() {
   const userId = await requireUserId();
@@ -37,6 +36,7 @@ export default async function WeeselsPage() {
   const dynasties = computeDynasties(rows, categories);
   const crownsPerYear = computeCrownsPerYear(rows);
   const currentYear = new Date().getFullYear();
+  const { years: YEARS } = await getTrackingYears(userId, currentYear);
   const currentYearInSeason = YEARS.includes(currentYear) && !sealedYears.has(currentYear);
 
   return (

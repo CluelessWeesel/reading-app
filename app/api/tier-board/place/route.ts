@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { PoolClient } from "pg";
 import { pool } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { computeCapacities } from "@/app/rankings/tiers/tierMath";
+import { capacitiesFromSettings, computeCapacities } from "@/app/rankings/tiers/tierMath";
 import { ALL_TIERS, PLACEABLE_TIERS } from "@/app/rankings/tiers/types";
 import type { Capacities, PlaceableTier, TierId } from "@/app/rankings/tiers/types";
 
@@ -36,8 +36,7 @@ async function getSettings(client: PoolClient, userId: string): Promise<{ fillCo
     [userId]
   );
   const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-  const capacities = {} as Capacities;
-  for (const tier of PLACEABLE_TIERS) capacities[tier] = Number(map[`tier_capacity_${tier.toLowerCase()}`] ?? 0);
+  const capacities = capacitiesFromSettings(map);
   return { fillCompleted: map.tier_fill_completed === "true", capacities };
 }
 
@@ -149,7 +148,11 @@ export async function POST(request: NextRequest) {
     const enteringNewTier = fromTier !== toTier;
 
     if (PLACEABLE.has(toTier) && enteringNewTier && displaced_book_id == null) {
-      const totalPlaced = await getTotalPlaced(client, user.id);
+      // A book not yet on the board (fromTier null) is about to join it, so
+      // it counts toward the total its tier's share is taken of -- otherwise
+      // an empty board (a new account's first placement) has capacity 0
+      // everywhere and nothing can ever be placed.
+      const totalPlaced = (await getTotalPlaced(client, user.id)) + (fromTier == null ? 1 : 0);
       const capacity = computeCapacities(capacities, totalPlaced)[toTier as PlaceableTier];
       if (toTierBookIds.length >= capacity) {
         await client.query("ROLLBACK");

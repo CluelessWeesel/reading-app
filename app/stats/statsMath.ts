@@ -24,7 +24,7 @@ export function scopeDateRange(
   today: string,
   currentYear: number
 ): { start: string; end: string } {
-  if (scope.kind === "all") return { start: "2023-01-01", end: today };
+  if (scope.kind === "all") return { start: scope.start, end: today };
   const start = `${scope.year}-01-01`;
   const end = scope.year === currentYear ? today : `${scope.year}-12-31`;
   return { start, end };

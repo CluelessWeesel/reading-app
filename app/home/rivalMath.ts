@@ -10,14 +10,19 @@ export type RivalData = {
   delta: number; // positive = ahead of the rival year, negative = behind
 };
 
-// "Rivalry" is against a fixed best-ever year (2023, your highest page
-// total), not always "last year" -- same day-of-year comparison either
-// way. Returns null if there's no data for that year to compare against
-// at all.
-const RIVAL_YEAR = 2023;
-
-export function computeRival(dailyRows: DailyRow[], currentYear: number, today: string): RivalData | null {
+// "Rivalry" is against your best-ever completed year (highest page total),
+// not always "last year" -- same day-of-year comparison either way. For the
+// owner that's 2023; it's recomputed from each reader's own data, so it can
+// change hands. Returns null with no completed year to compare against.
+export function computeRival(dailyRows: DailyRow[], years: number[], currentYear: number, today: string): RivalData | null {
   const dayOfYear = daysBetweenInclusive(`${currentYear}-01-01`, today) - 1;
+
+  const completedTotals = years
+    .filter((y) => y < currentYear)
+    .map((y) => ({ year: y, total: buildYearSeriesByDayOfYear(dailyRows, y).at(-1)?.y ?? 0 }))
+    .filter((t) => t.total > 0);
+  if (completedTotals.length === 0) return null;
+  const RIVAL_YEAR = completedTotals.reduce((best, t) => (t.total > best.total ? t : best)).year;
 
   const currentSeries = buildYearSeriesByDayOfYear(dailyRows, currentYear);
   const rivalSeries = buildYearSeriesByDayOfYear(dailyRows, RIVAL_YEAR);

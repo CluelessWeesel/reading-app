@@ -1,6 +1,21 @@
 import type { Capacities, PlaceableTier, TierBoardData } from "./types";
 import { ALL_TIERS, PLACEABLE_TIERS } from "./types";
 
+// Percent of the board each tier may hold when an account hasn't saved its
+// own split (a brand-new account) -- the owner's original bell curve.
+const DEFAULT_CAPACITY_PERCENT: Capacities = { S: 5, A: 10, B: 20, C: 35, D: 10, E: 10, F: 10 };
+
+// Reads each tier's percent from app_settings' tier_capacity_<tier> keys,
+// falling back to the default split for any that aren't set.
+export function capacitiesFromSettings(settings: Record<string, string>): Capacities {
+  const capacities = {} as Capacities;
+  for (const tier of PLACEABLE_TIERS) {
+    const saved = settings[`tier_capacity_${tier.toLowerCase()}`];
+    capacities[tier] = saved != null ? Number(saved) : DEFAULT_CAPACITY_PERCENT[tier];
+  }
+  return capacities;
+}
+
 // Capacity is a share of the total number of books on the board, not a
 // fixed count. That is what makes the board scale as the library grows.
 //

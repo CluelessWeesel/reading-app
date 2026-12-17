@@ -35,6 +35,8 @@ export type ScopeInputs = {
   goals: Goal[];
   today: string;
   currentYear: number;
+  // Jan 1 of the reader's first tracked year -- the all-time scope's start.
+  trackingStart: string;
 };
 
 // Scales the target year's actual-so-far rates out to a full 365 days --
@@ -59,7 +61,7 @@ export function resolveCompareScope(scope: CompareScope, inputs: ScopeInputs): C
   if (scope.kind === "projection") {
     return { scope, label: `${scope.year} (projected)`, scopeData: null, books: [], projected: projectYear(scope.year, inputs) };
   }
-  const realScope: Scope = scope.kind === "all" ? { kind: "all" } : { kind: "year", year: scope.year };
+  const realScope: Scope = scope.kind === "all" ? { kind: "all", start: inputs.trackingStart } : { kind: "year", year: scope.year };
   const scopeData = computeScopeData({ scope: realScope, ...inputs });
   const books = booksInScope(inputs.books, realScope, inputs.today, inputs.currentYear);
   const label = scope.kind === "all" ? "All-time" : String(scope.year);

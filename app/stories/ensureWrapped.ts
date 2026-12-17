@@ -1,6 +1,6 @@
 import { pool } from "@/lib/db";
 import { computeStoryPayload } from "./generateStory";
-import { APP_START_YEAR } from "./recapMath";
+import { getTrackingYears } from "@/lib/trackingYears";
 
 type WrappedFinalRow = { payload: { final?: boolean } };
 
@@ -50,7 +50,8 @@ export async function ensureWrappedGenerated(userId: string, today: string): Pro
     }
 
     const lastYear = currentYear - 1;
-    if (lastYear >= APP_START_YEAR) {
+    const { startYear } = await getTrackingYears(userId, currentYear);
+    if (lastYear >= startYear) {
       const { rows } = await pool.query<WrappedFinalRow>(
         `select payload from generated_stories where user_id = $2 and story_type = 'wrapped' and period = $1`,
         [String(lastYear), userId]

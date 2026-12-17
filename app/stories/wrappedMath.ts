@@ -5,7 +5,7 @@ import { computeFlatLeaderboards, computeBookPaceLeaderboard } from "../stats/le
 import { RECORD_GROUPS } from "../stats/recordsMath";
 import type { RecordContext } from "../stats/recordsMath";
 import type { BookSummary, DailyRow, FormatDailyRow } from "../stats/types";
-import { APP_START_YEAR } from "./recapMath";
+import { firstTrackedYear } from "./recapMath";
 import type {
   AuthorOfYearCardData,
   ColdOpenCardData,
@@ -27,7 +27,6 @@ import type {
 
 // Same "app started tracking in 2023" floor used by the recap engine --
 // Wrapped never covers an earlier year, so no backfill below this exists.
-export { APP_START_YEAR };
 
 // The full BookSummary shape (see app/stats/types.ts) plus predicted_score,
 // which BookSummary doesn't carry -- fetched fresh for Wrapped rather than
@@ -432,7 +431,7 @@ export function computeRivalVerdict(
   const cutoffDay = year < currentYear ? 365 : daysBetweenInclusive(`${year}-01-01`, today);
 
   const bars: RivalYearBar[] = [];
-  for (let y = APP_START_YEAR; y <= currentYear; y++) {
+  for (let y = firstTrackedYear(dailyRows, year); y <= currentYear; y++) {
     const series = buildYearSeriesByDayOfYear(dailyRows, y);
     const idx = Math.min(cutoffDay - 1, series.length - 1);
     const pages = idx >= 0 ? (series[idx]?.y ?? 0) : 0;
@@ -464,7 +463,7 @@ function snapshotContext(
     // separate exclusion list.
     birthdayMMDD: null,
     year: null,
-    start: `${APP_START_YEAR}-01-01`,
+    start: `${firstTrackedYear(dailyRows, Number(cutoff.slice(0, 4)))}-01-01`,
     end: cutoff,
   };
 }
@@ -510,7 +509,7 @@ export function computeOdometerTurn(books: WrappedBook[], dailyRows: DailyRow[],
   const lifetimePages = dailyRows.filter((r) => r.date <= cutoff).reduce((sum, r) => sum + r.pages, 0);
   return {
     type: "odometer-turn",
-    yearNumber: year - APP_START_YEAR + 1,
+    yearNumber: year - firstTrackedYear(dailyRows, year) + 1,
     yearPages: Math.round(pagesForYear(dailyRows, year)),
     lifetimeBooks,
     lifetimePages: Math.round(lifetimePages),

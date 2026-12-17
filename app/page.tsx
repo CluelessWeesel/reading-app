@@ -1,5 +1,6 @@
 import { pool } from "@/lib/db";
 import { requireUserId } from "@/lib/auth";
+import { getTrackingYears } from "@/lib/trackingYears";
 import { addIsoDays, daysBetweenInclusive, todayLocalIso } from "./shared/isoDate";
 import { estimateFinishDate, percentComplete } from "./home/homeMath";
 import { HomeHeader } from "./home/HomeHeader";
@@ -65,17 +66,15 @@ import { WrappedBanner } from "./stories/WrappedBanner";
 
 export const dynamic = "force-dynamic";
 
-const START_DATE = "2023-01-01";
-const YEARS = [2023, 2024, 2025, 2026];
 
-async function getDailyRows(userId: string, today: string): Promise<DailyRow[]> {
+async function getDailyRows(userId: string, startDate: string, today: string): Promise<DailyRow[]> {
   const { rows } = await pool.query<DailyRow>(
     `select to_char(date, 'YYYY-MM-DD') as date, sum(pages)::int as pages
      from daily_reading
      where user_id = $3 and date between $1 and $2
      group by date
      order by date asc`,
-    [START_DATE, today, userId]
+    [startDate, today, userId]
   );
   return rows;
 }
@@ -231,14 +230,14 @@ async function getInYourEarsWords(userId: string, currentYear: number): Promise<
   };
 }
 
-async function getLastFiveStar(userId: string): Promise<{ date_finished: string; title: string } | null> {
+async function getLastFiveStar(userId: string, startDate: string): Promise<{ date_finished: string; title: string } | null> {
   const { rows } = await pool.query<{ date_finished: string; title: string }>(
     `select to_char(date_finished, 'YYYY-MM-DD') as date_finished, title
      from books
      where user_id = $2 and score = 5 and date_finished is not null and date_finished >= $1
      order by date_finished desc, book_id desc
      limit 1`,
-    [START_DATE, userId]
+    [startDate, userId]
   );
   return rows[0] ?? null;
 }
@@ -251,8 +250,8 @@ async function getBooksFinishedSince(userId: string, dateFinished: string): Prom
   return rows[0].count;
 }
 
-async function getAllFiveStarDates(userId: string): Promise<string[]> {
-  // Floored at START_DATE -- an old five-star from before this app tracked
+async function getAllFiveStarDates(userId: string, startDate: string): Promise<string[]> {
+  // Floored at the tracking start -- an old five-star from before this app tracked
   // anything would inflate the drought record with a gap that has nothing
   // to do with actual reading rhythm.
   const { rows } = await pool.query<{ date_finished: string }>(
@@ -260,7 +259,7 @@ async function getAllFiveStarDates(userId: string): Promise<string[]> {
      from books
      where user_id = $2 and score = 5 and date_finished is not null and date_finished >= $1
      order by date_finished asc`,
-    [START_DATE, userId]
+    [startDate, userId]
   );
   return rows.map((r) => r.date_finished);
 }
@@ -385,6 +384,7 @@ export default async function HomePage() {
   const userId = await requireUserId();
   const today = todayLocalIso();
   const currentYear = Number(today.slice(0, 4));
+  const { startDate, years: YEARS } = await getTrackingYears(userId, currentYear);
 
   // Awaited on its own, before the recap-id/Wrapped-banner lookups below,
   // so the very first home load of a new month (or of December) generates
@@ -415,15 +415,15 @@ export default async function HomePage() {
     recapStoryId,
     wrappedBannerInfo,
   ] = await Promise.all([
-    getDailyRows(userId, today),
+    getDailyRows(userId, startDate, today),
     getFormatDailyRows(userId),
     getBooks(userId),
     getGoals(userId),
     getRightNowBooks(userId, today),
     getTbrOwnedPagesRemaining(userId),
     getInYourEarsWords(userId, currentYear),
-    getLastFiveStar(userId),
-    getAllFiveStarDates(userId),
+    getLastFiveStar(userId, startDate),
+    getAllFiveStarDates(userId, startDate),
     getMemoryPen(userId),
     getFavoritePrompt(userId),
     getOldestTbr(userId, false),
@@ -462,7 +462,7 @@ export default async function HomePage() {
   // near the Odometer band) since The Metronome's cruise line also needs
   // lifetimeData.pagesPerDay.
   const lifetimeData = computeScopeData({
-    scope: { kind: "all" },
+    scope: { kind: "all", start: startDate },
     today,
     currentYear,
     dailyRows,
@@ -476,7 +476,7 @@ export default async function HomePage() {
   // themselves also bail out on null -- belt and suspenders, since the
   // items array below already drops falsy entries before layout.
   const rhythm = computeRhythm(dailyRows, today);
-  const rival = computeRival(dailyRows, currentYear, today);
+  const rival = computeRival(dailyRows, YEARS, currentYear, today);
   const amongTheYears = computeAmongTheYears(dailyRows, YEARS, currentYear, today);
   const tbrClock = computeTbrClock(tbrOwnedPagesRemaining, currentYearData.pagesPerDay, today);
   const inYourEars = computeInYourEars(
