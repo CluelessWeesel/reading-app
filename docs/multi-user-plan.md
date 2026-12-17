@@ -119,6 +119,15 @@ Suggested pattern to make forgetting the filter harder: a small `lib/userDb.ts` 
 
 ### Chunk 4: sharing, privacy and account deletion
 
+**Decisions (Dec 2026):**
+- **Audience:** a section switched on is visible to every signed-in account (small, invite-only site). No per-person picking yet.
+- **Sections that can be shared (all off by default):** Library, Rankings, Weesels, Stats, TBR, Tiers, Stories. The daily log is never shared.
+- **Addresses:** each account picks a short handle on /account (defaults from their name), e.g. `/u/sarah/library`.
+- **Delete my account:** immediate, after typing DELETE.
+- **Build order:** 4a = handles, sharing settings, People page, read-only Library/Rankings/Weesels/Stats. 4b = TBR, Tiers, Stories. 4c = privacy page + delete account.
+- **Parked for later (~mid 2027): circles.** Named groups that come from invites -- each invite code belongs to a circle and signing up with it puts you in that circle; sharing becomes "people in my circles", so a friend of a friend doesn't see unrelated people's sections. Adds `circles` / `circle_members` and `invite_codes.circle_id`, plus letting non-admins create capped invites into their own circle. Build 4a's visibility check as one function (`canView(viewer, owner, section)`) so circles slot in there without touching the pages.
+
+
 - `profile_sharing` table: user_id, section, visible. Settings page with a toggle per section.
 - Read-only views of another user's sections, eg `/u/[username]/library`. Reuse existing components in a read-only mode with no edit buttons, and make sure the API routes refuse writes against anyone else's data regardless of UI.
 - A people page listing family/friends whose sections are visible to you.
