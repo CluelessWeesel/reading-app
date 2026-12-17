@@ -19,6 +19,7 @@ const LINKS = [
   // Shown as the reader's own awards name (see labelFor below).
   { href: "/weesels", label: "Awards" },
   { href: "/stories", label: "Stories" },
+  { href: "/people", label: "People" },
 ];
 
 // The signed-out pages are full-screen cards with no nav.

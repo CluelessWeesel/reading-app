@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { OwnerLink, useReadOnly } from "../shared/ReadOnlyContext";
 import { useMemo, useState } from "react";
 import { Cover } from "../shared/Cover";
 import { fraunces } from "../shared/fonts";
@@ -216,6 +216,7 @@ export function BookTable({
   onCoverChange: (bookId: number, coverUrl: string | null) => void;
   onEditRequest: (bookId: number) => void;
 }) {
+  const readOnly = useReadOnly();
   const [sort, setSort] = useState<SortState>(null);
   const [visibleColumns, setVisibleColumns] = useState<Set<ColumnKey>>(
     () => new Set(ALL_COLUMN_KEYS)
@@ -325,13 +326,15 @@ export function BookTable({
                   />
                 </td>
                 <td className="px-2 py-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onEditRequest(book.book_id)}
-                    className="whitespace-nowrap text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
-                  >
-                    Edit
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => onEditRequest(book.book_id)}
+                      className="whitespace-nowrap text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
+                    >
+                      Edit
+                    </button>
+                  )}
                 </td>
                 {shownColumns.map((col) => {
                   const value = col.getValue(book);
@@ -346,13 +349,13 @@ export function BookTable({
                       } ${col.key === "title" ? `${fraunces.className} font-semibold` : ""}`}
                     >
                       {col.key === "title" ? (
-                        <Link href={`/books/${book.book_id}`} className="hover:underline">
+                        <OwnerLink href={`/books/${book.book_id}`} className="hover:underline">
                           {value}
-                        </Link>
+                        </OwnerLink>
                       ) : col.key === "author" && book.author_id != null ? (
-                        <Link href={`/authors/${book.author_id}`} className="hover:underline">
+                        <OwnerLink href={`/authors/${book.author_id}`} className="hover:underline">
                           {value}
-                        </Link>
+                        </OwnerLink>
                       ) : (
                         value
                       )}

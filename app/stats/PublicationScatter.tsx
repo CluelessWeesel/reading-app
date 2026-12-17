@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { OwnerLink } from "../shared/ReadOnlyContext";
 import { useRef, useState } from "react";
 import { ChartTooltip } from "./ChartTooltip";
 import { CoverThumb } from "./DistributionShared";
@@ -110,7 +110,7 @@ export function PublicationScatter({
           const cy = scaleY(p.yClamped) + jitter.dy * JITTER_PX;
           const isHovered = hover?.point.bookId === p.bookId;
           return (
-            <Link key={p.bookId} href={`/books/${p.bookId}`}>
+            <OwnerLink key={p.bookId} href={`/books/${p.bookId}`} bare>
               <circle
                 cx={cx}
                 cy={cy}
@@ -123,7 +123,7 @@ export function PublicationScatter({
                 onMouseEnter={(e) => handleEnter(e, p)}
                 onMouseLeave={() => setHover((h) => (h?.point.bookId === p.bookId ? null : h))}
               />
-            </Link>
+            </OwnerLink>
           );
         })}
 

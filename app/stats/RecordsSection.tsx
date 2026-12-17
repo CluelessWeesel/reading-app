@@ -9,6 +9,7 @@ import type { RecordContext, RecordSpec } from "./recordsMath";
 import { SectionShell } from "./SectionShell";
 import { scopeDateRange } from "./statsMath";
 import type { BookSummary, DailyRow, FormatDailyRow, Scope, TbrEntry } from "./types";
+import { OwnerLink, useReadOnly } from "../shared/ReadOnlyContext";
 
 function BirthdayReadCard({
   books,
@@ -23,6 +24,7 @@ function BirthdayReadCard({
   birthdayMMDD: string | null;
   onSaveSetting: (key: string, value: string) => Promise<void>;
 }) {
+  const readOnly = useReadOnly();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(birthdayMMDD ?? "");
   const [saving, setSaving] = useState(false);
@@ -63,6 +65,8 @@ function BirthdayReadCard({
               {saving ? "Saving..." : "Save"}
             </button>
           </span>
+        ) : readOnly ? (
+          <p className="mt-1 text-xs text-ink-warm-faint">No birthday set.</p>
         ) : (
           <button
             type="button"
@@ -75,9 +79,9 @@ function BirthdayReadCard({
       ) : result.ok ? (
         <>
           <p className={`${fraunces.className} truncate text-sm font-semibold text-ink-warm`}>
-            <a href={result.holderHref} className="hover:underline">
+            <OwnerLink href={result.holderHref} className="hover:underline">
               {result.holder}
-            </a>
+            </OwnerLink>
           </p>
           <p className="truncate text-xs text-ink-warm-faint">{result.value}</p>
         </>

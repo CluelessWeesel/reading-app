@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { OwnerLink } from "../shared/ReadOnlyContext";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { FORMAT_LABELS } from "../shared/formatLabels";
@@ -22,9 +22,9 @@ import type { BookSummary, Scope, SeriesParent } from "./types";
 function BookTitle({ entry }: { entry: LeaderboardEntry }) {
   if (entry.bookId == null) return <span className="truncate text-ink-warm">{entry.name}</span>;
   return (
-    <Link href={`/books/${entry.bookId}`} className="truncate text-ink-warm hover:underline">
+    <OwnerLink href={`/books/${entry.bookId}`} className="truncate text-ink-warm hover:underline">
       {entry.name}
-    </Link>
+    </OwnerLink>
   );
 }
 

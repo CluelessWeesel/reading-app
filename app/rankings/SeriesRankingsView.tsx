@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { fraunces } from "../shared/fonts";
 import { STATUS_FLAGS } from "./types";
 import type { SeriesListName, SeriesRankedRow, StatusFlag } from "./types";
+import { OwnerLink, useReadOnly } from "../shared/ReadOnlyContext";
 
 const ROW_HEIGHT = 48; // px -- matches the h-12 row class; drag math assumes fixed-height rows
 
@@ -39,6 +39,7 @@ export function SeriesRankingsView({
   listName: SeriesListName;
   initialRows: SeriesRankedRow[];
 }) {
+  const readOnly = useReadOnly();
   const [rows, setRows] = useState(initialRows);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -167,14 +168,16 @@ export function SeriesRankingsView({
                   isDragging ? "shadow-lg" : ""
                 }`}
               >
-                <button
-                  type="button"
-                  onPointerDown={(e) => handlePointerDown(e, row.series, index)}
-                  aria-label="Drag to reorder"
-                  className="touch-none select-none px-0.5 py-1 text-base leading-none text-ink-warm-faint active:cursor-grabbing"
-                >
-                  ⠿
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onPointerDown={(e) => handlePointerDown(e, row.series, index)}
+                    aria-label="Drag to reorder"
+                    className="touch-none select-none px-0.5 py-1 text-base leading-none text-ink-warm-faint active:cursor-grabbing"
+                  >
+                    ⠿
+                  </button>
+                )}
 
                 <span className={`${fraunces.className} w-6 shrink-0 text-right text-base font-semibold text-ink-warm`}>
                   {index + 1}
@@ -183,20 +186,20 @@ export function SeriesRankingsView({
                 <button
                   type="button"
                   onClick={() => cycleStatus(row.series, row.status_flag)}
-                  disabled={statusSaving === row.series}
-                  title="Click to change status"
+                  disabled={readOnly || statusSaving === row.series}
+                  title={readOnly ? undefined : "Click to change status"}
                   className={`shrink-0 rounded-full border px-1 py-0.5 text-[9px] font-medium transition disabled:opacity-50 ${status.className}`}
                 >
                   {status.tag}
                 </button>
 
                 <div className="min-w-0 flex-1">
-                  <Link
+                  <OwnerLink
                     href={`/library?series=${encodeURIComponent(row.series)}`}
                     className={`${fraunces.className} block truncate text-xs font-semibold text-ink-warm hover:underline`}
                   >
                     {row.series}
-                  </Link>
+                  </OwnerLink>
                   <p className="truncate text-[11px] text-ink-warm-faint">
                     {row.books_read} read{row.avg_score != null ? ` · ${row.avg_score.toFixed(2)} avg` : ""}
                   </p>

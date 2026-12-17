@@ -12,6 +12,7 @@ import { EditGuardModal } from "../shared/EditGuardModal";
 import { AdjustmentWindowPanel } from "./AdjustmentWindowPanel";
 import { Podium } from "./Podium";
 import type { AdjustmentWindowData, Movement, RankedRow, UnrankedRow, YearData } from "./types";
+import { OwnerLink, useReadOnly } from "../shared/ReadOnlyContext";
 
 const ROW_HEIGHT = 40; // px -- matches the h-10 row class; drag math assumes fixed-height rows
 
@@ -131,6 +132,7 @@ export function RankingsView({
   sealedYears: number[];
   adjustmentWindows: Record<number, AdjustmentWindowData>;
 }) {
+  const readOnly = useReadOnly();
   const [dataByYear, setDataByYear] = useState(initialData);
   const [activeYear, setActiveYear] = useState(defaultYear);
   const [showUnranked, setShowUnranked] = useState(false);
@@ -364,7 +366,7 @@ export function RankingsView({
           ))}
         </div>
 
-        {adjustmentWindows[activeYear] && <AdjustmentWindowPanel data={adjustmentWindows[activeYear]} />}
+        {!readOnly && adjustmentWindows[activeYear] && <AdjustmentWindowPanel data={adjustmentWindows[activeYear]} />}
 
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-ink-warm-faint">
@@ -435,15 +437,17 @@ export function RankingsView({
                     isDragging ? "shadow-lg" : ""
                   }`}
                 >
-                  <button
-                    type="button"
-                    onPointerDown={(e) => row.book_id != null && handlePointerDown(e, row.book_id, index)}
-                    disabled={row.book_id == null}
-                    aria-label="Drag to reorder"
-                    className="touch-none select-none px-0.5 py-2 leading-none text-ink-warm-faint disabled:opacity-30 active:cursor-grabbing"
-                  >
-                    ⠿
-                  </button>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onPointerDown={(e) => row.book_id != null && handlePointerDown(e, row.book_id, index)}
+                      disabled={row.book_id == null}
+                      aria-label="Drag to reorder"
+                      className="touch-none select-none px-0.5 py-2 leading-none text-ink-warm-faint disabled:opacity-30 active:cursor-grabbing"
+                    >
+                      ⠿
+                    </button>
+                  )}
 
                   <span
                     className={`${fraunces.className} relative w-5 shrink-0 text-right text-sm font-semibold text-ink-warm`}
@@ -471,18 +475,18 @@ export function RankingsView({
 
                   <div className="min-w-0 flex-1 truncate text-sm">
                     {row.book_id != null ? (
-                      <Link href={`/books/${row.book_id}`} className={`${fraunces.className} font-semibold text-ink-warm hover:underline`}>
+                      <OwnerLink href={`/books/${row.book_id}`} className={`${fraunces.className} font-semibold text-ink-warm hover:underline`}>
                         {row.title}
-                      </Link>
+                      </OwnerLink>
                     ) : (
                       <span className={`${fraunces.className} font-semibold text-ink-warm`}>{row.title}</span>
                     )}
                     <span className="text-ink-warm-faint">
                       {" · "}
                       {row.author_id != null ? (
-                        <Link href={`/authors/${row.author_id}`} className="hover:underline">
+                        <OwnerLink href={`/authors/${row.author_id}`} className="hover:underline">
                           {row.author}
-                        </Link>
+                        </OwnerLink>
                       ) : (
                         (row.author ?? "Unknown author")
                       )}
@@ -501,7 +505,7 @@ export function RankingsView({
           </div>
         )}
 
-        {showUnranked && (
+        {showUnranked && !readOnly && (
           <div className="mt-6 rounded-xl border border-gold bg-surface-1 p-4">
             <h2 className={`${fraunces.className} mb-2 text-sm font-semibold text-ink-warm`}>Unranked</h2>
             {yearData.unranked.length === 0 ? (

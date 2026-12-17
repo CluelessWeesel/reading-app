@@ -4,7 +4,7 @@ import { cache } from "react";
 import { pool } from "@/lib/db";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export type CurrentUser = { id: string; email: string | null; displayName: string; isAdmin: boolean };
+export type CurrentUser = { id: string; email: string | null; displayName: string; handle: string | null; isAdmin: boolean };
 
 // The signed-in user, or null. getClaims() verifies the JWT's signature
 // rather than trusting the cookie's contents (getSession() alone does not),
@@ -16,8 +16,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const claims = data?.claims;
   if (!claims?.sub) return null;
 
-  const { rows } = await pool.query<{ display_name: string; is_admin: boolean }>(
-    `select display_name, is_admin from profiles where user_id = $1`,
+  const { rows } = await pool.query<{ display_name: string; handle: string; is_admin: boolean }>(
+    `select display_name, handle, is_admin from profiles where user_id = $1`,
     [claims.sub]
   );
   return {
@@ -26,6 +26,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     // A signed-in user with no profile row shouldn't exist (signup creates
     // both together), but don't crash every page if one ever does.
     displayName: rows[0]?.display_name ?? (typeof claims.email === "string" ? claims.email : "Reader"),
+    handle: rows[0]?.handle ?? null,
     isAdmin: rows[0]?.is_admin ?? false,
   };
 });

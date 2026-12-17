@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { OwnerLink } from "../shared/ReadOnlyContext";
 import { fraunces } from "../shared/fonts";
 import { formatDateShort } from "../shared/formatDateShort";
 import { InfoTooltip } from "../shared/InfoTooltip";
@@ -30,9 +30,9 @@ export function RecordCard({
         <>
           <p className={`${fraunces.className} truncate text-sm font-semibold text-ink-warm`}>
             {current.holderHref ? (
-              <Link href={current.holderHref} className="hover:underline">
+              <OwnerLink href={current.holderHref} className="hover:underline">
                 {current.holder}
-              </Link>
+              </OwnerLink>
             ) : (
               current.holder
             )}

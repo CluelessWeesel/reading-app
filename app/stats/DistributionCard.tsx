@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { OwnerLink } from "../shared/ReadOnlyContext";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { CollapsibleCard, CoverThumb, EmptyState } from "./DistributionShared";
@@ -165,9 +165,9 @@ export function DistributionCard({
                 <li key={book.book_id} className="flex items-center gap-2">
                   <CoverThumb title={book.title} coverUrl={book.cover_url} />
                   <div className="min-w-0 flex-1">
-                    <Link href={`/books/${book.book_id}`} className="block truncate text-sm text-ink-warm hover:underline">
+                    <OwnerLink href={`/books/${book.book_id}`} className="block truncate text-sm text-ink-warm hover:underline">
                       {book.title}
-                    </Link>
+                    </OwnerLink>
                     <p className="truncate text-xs text-ink-warm-faint">{book.author}</p>
                   </div>
                   {drillValue && (

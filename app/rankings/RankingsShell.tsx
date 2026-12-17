@@ -8,6 +8,7 @@ import { SeriesRankingsView } from "./SeriesRankingsView";
 import { SERIES_LIST_NAMES } from "./types";
 import type { HonourItem } from "../shared/HonourBadge";
 import type { AdjustmentWindowData, SeriesRankedRow, StatusFlag, YearData } from "./types";
+import { useReadOnly } from "../shared/ReadOnlyContext";
 
 type Tab = "books" | "series";
 
@@ -59,6 +60,7 @@ export function RankingsShell({
   adjustmentWindows: Record<number, AdjustmentWindowData>;
   holdingCount: number;
 }) {
+  const readOnly = useReadOnly();
   const [tab, setTab] = useState<Tab>("books");
 
   const statusCounts = useMemo(() => countByStatus(seriesData), [seriesData]);
@@ -91,7 +93,7 @@ export function RankingsShell({
             ))}
           </div>
 
-          <Link
+          {!readOnly && <Link
             href="/rankings/tiers"
             className="flex shrink-0 items-center gap-1.5 rounded-full border border-gold bg-surface-1 px-4 py-1.5 text-sm font-medium text-ink-warm-muted transition hover:bg-hover"
           >
@@ -101,7 +103,7 @@ export function RankingsShell({
                 {holdingCount}
               </span>
             )}
-          </Link>
+          </Link>}
         </div>
 
         {tab === "books" && (

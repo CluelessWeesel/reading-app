@@ -1,5 +1,7 @@
-import Link from "next/link";
+"use client";
+
 import { Cover } from "../shared/Cover";
+import { OwnerLink, useReadOnly } from "../shared/ReadOnlyContext";
 import { fraunces } from "../shared/fonts";
 import { StarRating } from "./StarRating";
 import type { Book } from "../shared/bookTypes";
@@ -15,9 +17,10 @@ export function BookCard({
   onEditRequest: (bookId: number) => void;
   sortValueLabel?: string | null;
 }) {
+  const readOnly = useReadOnly();
   return (
     <div className="frame-book-card group flex flex-col gap-2">
-      <Link href={`/books/${book.book_id}`} className="mt-[18px] block">
+      <OwnerLink href={`/books/${book.book_id}`} className="mt-[18px] block">
         <Cover
           id={book.book_id}
           title={book.title}
@@ -27,7 +30,7 @@ export function BookCard({
           roundedClassName="rounded-xl"
           className="aspect-[2/3] w-full"
         />
-      </Link>
+      </OwnerLink>
 
       {/* Fixed total height (not a per-line min-height guess) with the
           footer pinned to the bottom via mt-auto -- guarantees every card's
@@ -35,15 +38,15 @@ export function BookCard({
           font-rounding, or whether a book has a series/sort label. */}
       <div className="flex h-32 flex-col gap-0.5 px-0.5">
         <h2 className={`${fraunces.className} line-clamp-2 text-base font-semibold leading-snug text-ink-warm`}>
-          <Link href={`/books/${book.book_id}`} className="hover:underline">
+          <OwnerLink href={`/books/${book.book_id}`} className="hover:underline">
             {book.title}
-          </Link>
+          </OwnerLink>
         </h2>
         <p className="truncate text-sm text-ink-warm-muted">
           {book.author_id != null ? (
-            <Link href={`/authors/${book.author_id}`} className="hover:underline">
+            <OwnerLink href={`/authors/${book.author_id}`} className="hover:underline">
               {book.author}
-            </Link>
+            </OwnerLink>
           ) : (
             book.author
           )}
@@ -64,13 +67,13 @@ export function BookCard({
         </div>
       </div>
 
-      <button
+      {!readOnly && <button
         type="button"
         onClick={() => onEditRequest(book.book_id)}
         className="self-center px-0.5 text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 opacity-0 transition-opacity duration-150 hover:text-ink-warm group-hover:opacity-100"
       >
         Edit
-      </button>
+      </button>}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { OwnerLink } from "../../shared/ReadOnlyContext";
 import { AuthorPhoto } from "../../authors/AuthorPhoto";
 import { CoverThumb } from "../../shared/CoverThumb";
 import { fraunces } from "../../shared/fonts";
@@ -40,10 +40,10 @@ function AuthorLink({
     return <p className={textClass}>{name}</p>;
   }
   return (
-    <Link href={href} className={`inline-flex min-w-0 items-center gap-2 hover:underline ${textClass}`}>
+    <OwnerLink href={href} className={`inline-flex min-w-0 items-center gap-2 hover:underline ${textClass}`}>
       <AuthorPhoto name={name} photoUrl={photoUrl} className={`${photoClass} shrink-0`} initialClassName="text-[9px]" />
       <span className="truncate">{name}</span>
-    </Link>
+    </OwnerLink>
   );
 }
 
@@ -93,9 +93,9 @@ function NomineeRow({
       {row.book_id != null && <CoverThumb title={title} coverUrl={row.cover_url} className="aspect-[2/3] w-9" />}
       <div className="min-w-0">
         {row.book_id != null ? (
-          <Link href={`/books/${row.book_id}`} className="block truncate text-sm text-ink-warm hover:underline">
+          <OwnerLink href={`/books/${row.book_id}`} className="block truncate text-sm text-ink-warm hover:underline">
             {title}
-          </Link>
+          </OwnerLink>
         ) : (
           <p className="truncate text-sm text-ink-warm">{title}</p>
         )}
@@ -120,11 +120,13 @@ export function CategoryBlock({
   photos,
   narratorPhotos,
   year,
+  readOnly = false,
 }: {
   block: YearCategoryBlock;
   photos: Record<number, string | null>;
   narratorPhotos: Record<number, string | null>;
   year: number;
+  readOnly?: boolean;
 }) {
   const { category, status, winner, nominees } = block;
 
@@ -149,7 +151,7 @@ export function CategoryBlock({
     <div className="rounded-xl border border-gold bg-surface-1 p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h3 className={`${fraunces.className} text-base font-semibold text-ink-warm`}>{category.name}</h3>
-        {winner && (
+        {winner && !readOnly && (
           <a
             href={`/api/weesels/${year}/share/${category.id}`}
             download
@@ -181,12 +183,12 @@ export function CategoryBlock({
                 size="lg"
               />
             ) : winner.book_id != null ? (
-              <Link
+              <OwnerLink
                 href={`/books/${winner.book_id}`}
                 className={`${fraunces.className} block truncate text-lg font-semibold text-ink-warm hover:underline`}
               >
                 {winnerTitle}
-              </Link>
+              </OwnerLink>
             ) : (
               <p className={`${fraunces.className} truncate text-lg font-semibold text-ink-warm`}>{winnerTitle}</p>
             )}

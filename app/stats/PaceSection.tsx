@@ -7,6 +7,7 @@ import { PaceHeroChart } from "./PaceHeroChart";
 import { SectionShell } from "./SectionShell";
 import { formatPagesK } from "./statsMath";
 import type { ScopeData } from "./types";
+import { useReadOnly } from "../shared/ReadOnlyContext";
 
 function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
@@ -29,6 +30,7 @@ export function PaceSection({
   priorYearSeries: { year: number; points: { x: number; y: number }[] }[];
   onSaveGoal: (year: number, pagesGoal: number) => Promise<void>;
 }) {
+  const readOnly = useReadOnly();
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalInput, setGoalInput] = useState(String(data.goal ?? ""));
   const [saving, setSaving] = useState(false);
@@ -119,6 +121,8 @@ export function PaceSection({
                   Cancel
                 </button>
               </span>
+            ) : readOnly ? (
+              data.goal != null && <span className="text-ink-warm-faint">Goal: {data.goal.toLocaleString()} pages</span>
             ) : (
               <button
                 type="button"

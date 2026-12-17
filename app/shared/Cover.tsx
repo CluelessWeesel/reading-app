@@ -3,6 +3,7 @@
 import { useState, type MouseEvent } from "react";
 import { fraunces } from "./fonts";
 import { coverGradient } from "./coverPalette";
+import { useReadOnly } from "./ReadOnlyContext";
 
 export function Cover({
   id,
@@ -30,6 +31,7 @@ export function Cover({
   // color class here for the rare spot that wants one.
   fillClassName?: string;
 }) {
+  const readOnly = useReadOnly();
   const [imageFailed, setImageFailed] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -105,15 +107,17 @@ export function Cover({
         </>
       )}
 
-      <button
-        type="button"
-        onClick={handleEditCover}
-        disabled={saving}
-        aria-label={`Edit cover for ${title}`}
-        className="absolute right-1 top-1 z-10 rounded-full bg-black/50 px-1.5 py-0.5 text-[10px] leading-tight text-white opacity-0 transition group-hover:opacity-70 hover:!opacity-100 focus-visible:opacity-100 disabled:opacity-40"
-      >
-        ✎
-      </button>
+      {!readOnly && (
+        <button
+          type="button"
+          onClick={handleEditCover}
+          disabled={saving}
+          aria-label={`Edit cover for ${title}`}
+          className="absolute right-1 top-1 z-10 rounded-full bg-black/50 px-1.5 py-0.5 text-[10px] leading-tight text-white opacity-0 transition group-hover:opacity-70 hover:!opacity-100 focus-visible:opacity-100 disabled:opacity-40"
+        >
+          ✎
+        </button>
+      )}
     </div>
   );
 }

@@ -4,6 +4,17 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { Names } from "../shared/NamesContext";
+
+// Labels for lib/sharing.ts's SHAREABLE_SECTIONS, in display order.
+const SECTION_LABELS: { key: string; label: string }[] = [
+  { key: "library", label: "Library" },
+  { key: "rankings", label: "Rankings" },
+  { key: "weesels", label: "Awards" },
+  { key: "stats", label: "Stats" },
+  { key: "tbr", label: "TBR" },
+  { key: "tiers", label: "Tiers" },
+  { key: "stories", label: "Stories" },
+];
 import { fraunces } from "../shared/fonts";
 import { fieldClass, modalLabelClass } from "../shared/formControls";
 
@@ -28,8 +39,23 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 const saveButtonClass =
   "rounded-full bg-accent px-5 py-1.5 text-sm font-semibold text-on-accent shadow-sm transition disabled:opacity-50";
 
-export function AccountView({ displayName, email, names }: { displayName: string; email: string; names: Names }) {
+export function AccountView({
+  displayName,
+  email,
+  names,
+  handle: initialHandle,
+  sharedSections,
+}: {
+  displayName: string;
+  email: string;
+  names: Names;
+  handle: string;
+  sharedSections: string[];
+}) {
   const router = useRouter();
+  const [handle, setHandle] = useState(initialHandle);
+  const [shared, setShared] = useState(() => new Set(sharedSections));
+  const [sharingStatus, setSharingStatus] = useState<Status>(null);
   const [libraryName, setLibraryName] = useState(names.libraryName);
   const [awardsName, setAwardsName] = useState(names.awardsName);
   const [namesStatus, setNamesStatus] = useState<Status>(null);
@@ -87,6 +113,46 @@ export function AccountView({ displayName, email, names }: { displayName: string
       setNamesStatus({ kind: "error", message: err instanceof Error ? err.message : "Couldn't save the names." });
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function saveHandle(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setSharingStatus(null);
+    try {
+      const res = await fetch("/api/account", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ handle: handle.trim().toLowerCase() }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || "Couldn't save your handle.");
+      setHandle(handle.trim().toLowerCase());
+      setSharingStatus({ kind: "ok", message: "Handle saved." });
+      router.refresh();
+    } catch (err) {
+      setSharingStatus({ kind: "error", message: err instanceof Error ? err.message : "Couldn't save your handle." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleSection(section: string, visible: boolean) {
+    const previous = new Set(shared);
+    const next = new Set(shared);
+    if (visible) next.add(section);
+    else next.delete(section);
+    setShared(next); // optimistic
+    setSharingStatus(null);
+    const res = await fetch("/api/account/sharing", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ section, visible }),
+    });
+    if (!res.ok) {
+      setShared(previous);
+      setSharingStatus({ kind: "error", message: "Couldn't change that -- try again." });
     }
   }
 
@@ -176,6 +242,34 @@ export function AccountView({ displayName, email, names }: { displayName: string
           </button>
         </form>
         <StatusLine status={namesStatus} />
+      </Section>
+
+      <Section title="Sharing">
+        <p className="text-sm text-ink-warm-muted">
+          Everyone else with an account can see the sections you switch on -- read-only, they can&apos;t change anything. Your
+          daily log is never shared.
+        </p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {SECTION_LABELS.map(({ key, label }) => (
+            <label
+              key={key}
+              className="flex cursor-pointer items-center gap-2 rounded-lg border border-gold bg-surface-1 px-3 py-2 text-sm text-ink-warm"
+            >
+              <input type="checkbox" checked={shared.has(key)} onChange={(e) => toggleSection(key, e.target.checked)} />
+              {key === "weesels" ? names.awardsName : label}
+            </label>
+          ))}
+        </div>
+        <form onSubmit={saveHandle} className="flex flex-wrap items-end gap-3">
+          <div className="min-w-[200px] flex-1">
+            <label className={modalLabelClass()} htmlFor="account-handle">Your handle (your page is /u/{handle.trim().toLowerCase() || "…"})</label>
+            <input id="account-handle" required maxLength={30} value={handle} onChange={(e) => setHandle(e.target.value)} className={fieldClass()} />
+          </div>
+          <button type="submit" disabled={busy || !handle.trim() || handle.trim().toLowerCase() === initialHandle} className={saveButtonClass}>
+            Save
+          </button>
+        </form>
+        <StatusLine status={sharingStatus} />
       </Section>
 
       <Section title="Email">

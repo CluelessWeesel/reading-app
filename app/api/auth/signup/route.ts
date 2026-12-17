@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { uniqueHandleFor } from "@/lib/sharing";
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -66,7 +67,12 @@ export async function POST(request: NextRequest) {
     }
     createdUserId = data.user.id;
 
-    await client.query(`insert into profiles (user_id, display_name) values ($1, $2)`, [createdUserId, displayName.trim()]);
+    const handle = await uniqueHandleFor(client, displayName.trim());
+    await client.query(`insert into profiles (user_id, display_name, handle) values ($1, $2, $3)`, [
+      createdUserId,
+      displayName.trim(),
+      handle,
+    ]);
     await client.query(`insert into invite_code_uses (code, user_id) values ($1, $2)`, [codeVal, createdUserId]);
     await client.query(`update invite_codes set uses = uses + 1 where code = $1`, [codeVal]);
 

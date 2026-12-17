@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { OwnerLink } from "../shared/ReadOnlyContext";
 import { useRef, useState } from "react";
 import { ChartTooltip } from "./ChartTooltip";
 import { CoverThumb } from "./DistributionShared";
@@ -85,7 +85,7 @@ export function PagesPerDayLineChart({
         {points.map((p) => {
           const isHovered = hover?.point.bookId === p.bookId;
           return (
-            <Link key={p.bookId} href={`/books/${p.bookId}`}>
+            <OwnerLink key={p.bookId} href={`/books/${p.bookId}`} bare>
               <circle
                 cx={scaleX(p.x)}
                 cy={scaleY(p.value)}
@@ -95,7 +95,7 @@ export function PagesPerDayLineChart({
                 onMouseEnter={(e) => handleEnter(e, p)}
                 onMouseLeave={() => setHover((h) => (h?.point.bookId === p.bookId ? null : h))}
               />
-            </Link>
+            </OwnerLink>
           );
         })}
       </svg>

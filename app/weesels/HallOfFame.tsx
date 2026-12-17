@@ -1,13 +1,13 @@
-import Link from "next/link";
+import { OwnerLink } from "../shared/ReadOnlyContext";
 import { fraunces } from "../shared/fonts";
 import type { CrownEntry, CrownsPerYear, DynastyEntry } from "./types";
 
 function EntityLabel({ entry, kind }: { entry: CrownEntry; kind: "book" | "author" }) {
   if (kind === "book" && entry.bookId != null) {
     return (
-      <Link href={`/books/${entry.bookId}`} className="truncate hover:underline">
+      <OwnerLink href={`/books/${entry.bookId}`} className="truncate hover:underline">
         {entry.label}
-      </Link>
+      </OwnerLink>
     );
   }
   // Best Narration entries carry a narratorId instead of an authorId --
@@ -15,16 +15,16 @@ function EntityLabel({ entry, kind }: { entry: CrownEntry; kind: "book" | "autho
   // staying unlinked (see weeselMath.ts's creditedNarratorId).
   if (kind === "author" && entry.narratorId != null) {
     return (
-      <Link href={`/narrators/${entry.narratorId}`} className="truncate hover:underline">
+      <OwnerLink href={`/narrators/${entry.narratorId}`} className="truncate hover:underline">
         {entry.label}
-      </Link>
+      </OwnerLink>
     );
   }
   if (kind === "author" && entry.authorId != null) {
     return (
-      <Link href={`/authors/${entry.authorId}`} className="truncate hover:underline">
+      <OwnerLink href={`/authors/${entry.authorId}`} className="truncate hover:underline">
         {entry.label}
-      </Link>
+      </OwnerLink>
     );
   }
   return <span className="truncate">{entry.label}</span>;
@@ -130,17 +130,17 @@ export function HallOfFame({
                   <li key={w.year} className="flex items-center gap-2 text-sm">
                     <span className="w-10 shrink-0 text-xs text-ink-warm-faint">{w.year}</span>
                     {w.bookId != null ? (
-                      <Link href={`/books/${w.bookId}`} className="truncate text-ink-warm hover:underline">
+                      <OwnerLink href={`/books/${w.bookId}`} className="truncate text-ink-warm hover:underline">
                         {w.label}
-                      </Link>
+                      </OwnerLink>
                     ) : w.narratorId != null ? (
-                      <Link href={`/narrators/${w.narratorId}`} className="truncate text-ink-warm hover:underline">
+                      <OwnerLink href={`/narrators/${w.narratorId}`} className="truncate text-ink-warm hover:underline">
                         {w.label}
-                      </Link>
+                      </OwnerLink>
                     ) : w.authorId != null ? (
-                      <Link href={`/authors/${w.authorId}`} className="truncate text-ink-warm hover:underline">
+                      <OwnerLink href={`/authors/${w.authorId}`} className="truncate text-ink-warm hover:underline">
                         {w.label}
-                      </Link>
+                      </OwnerLink>
                     ) : (
                       <span className="truncate text-ink-warm">{w.label}</span>
                     )}

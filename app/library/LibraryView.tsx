@@ -15,6 +15,7 @@ import { titleSortKey } from "../shared/titleSortKey";
 import { authorSortKey } from "../shared/authorSortKey";
 import { daysBetweenInclusive } from "../shared/isoDate";
 import type { Book } from "../shared/bookTypes";
+import { useReadOnly } from "../shared/ReadOnlyContext";
 
 type SortDirection = "asc" | "desc";
 
@@ -217,6 +218,7 @@ export function LibraryView({
   allGenres: string[];
   allSubgenres: string[];
 }) {
+  const readOnly = useReadOnly();
   const searchParams = useSearchParams();
   const [books, setBooks] = useState(initialBooks);
   const [genre, setGenre] = useState(ALL);
@@ -377,15 +379,17 @@ export function LibraryView({
           </div>
 
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setShowStartBook(true)}
-              className="rounded-full bg-accent px-4 py-1.5 text-sm text-on-accent shadow-sm transition hover:brightness-95"
-            >
-              Start a book
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                onClick={() => setShowStartBook(true)}
+                className="rounded-full bg-accent px-4 py-1.5 text-sm text-on-accent shadow-sm transition hover:brightness-95"
+              >
+                Start a book
+              </button>
+            )}
 
-            {untracedBooks.length > 0 && (
+            {!readOnly && untracedBooks.length > 0 && (
               <button
                 type="button"
                 onClick={() => setShowTriage(true)}
@@ -618,7 +622,7 @@ export function LibraryView({
         />
       )}
 
-      {showTriage && (
+      {!readOnly && showTriage && (
         <GatewayTriageFlow
           initialQueue={untracedBooks}
           onTraced={handleBookTraced}

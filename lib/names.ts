@@ -9,7 +9,7 @@ import type { Names } from "@/app/shared/NamesContext";
 // "The Weesels", "2026 Weesels", "Weesels watch?".
 const DEFAULT_AWARDS_NAME = "Book Awards";
 
-export async function getNames(user: CurrentUser): Promise<Names> {
+export async function getNames(user: Pick<CurrentUser, "id" | "displayName">): Promise<Names> {
   const { rows } = await pool.query<{ key: string; value: string }>(
     `select key, value from app_settings where user_id = $1 and key in ('library_name', 'awards_name')`,
     [user.id]

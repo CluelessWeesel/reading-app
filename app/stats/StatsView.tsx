@@ -15,6 +15,7 @@ import { PublicationScatterSection } from "./PublicationScatterSection";
 import { RecordsSection } from "./RecordsSection";
 import { buildYearSeriesByDayOfYear, computeScopeData } from "./statsMath";
 import type { BookSummary, DailyRow, FormatDailyRow, Goal, Scope, SeriesParent, TbrEntry } from "./types";
+import { useReadOnly } from "../shared/ReadOnlyContext";
 
 export function StatsView({
   dailyRows,
@@ -41,6 +42,7 @@ export function StatsView({
   currentYear: number;
   years: number[];
 }) {
+  const readOnly = useReadOnly();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -108,12 +110,12 @@ export function StatsView({
       <div className="mx-auto max-w-5xl">
         <header className="mb-6 flex flex-wrap items-end justify-between gap-2">
           <h1 className={`${fraunces.className} text-3xl font-semibold text-ink-warm sm:text-4xl`}>Stats</h1>
-          <Link
+          {!readOnly && <Link
             href="/stats/compare"
             className="rounded-full border border-gold bg-surface-1 px-4 py-1.5 text-sm font-medium text-ink-warm-muted transition hover:bg-hover"
           >
             Compare a Year →
-          </Link>
+          </Link>}
         </header>
 
         <div className="mb-2 flex flex-wrap gap-2">

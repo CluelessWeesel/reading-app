@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { OwnerLink } from "../shared/ReadOnlyContext";
 import { useState } from "react";
 import type { ReactNode } from "react";
 import { rankColor } from "@/app/books/[id]/rankColor";
@@ -18,9 +18,9 @@ export function pillClass(active: boolean): string {
 export function AuthorName({ name, authorId }: { name: string; authorId?: number | null }) {
   if (authorId == null) return <span className="truncate text-ink-warm">{name}</span>;
   return (
-    <Link href={`/authors/${authorId}`} className="truncate text-ink-warm hover:underline">
+    <OwnerLink href={`/authors/${authorId}`} className="truncate text-ink-warm hover:underline">
       {name}
-    </Link>
+    </OwnerLink>
   );
 }
 
