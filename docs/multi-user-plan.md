@@ -163,7 +163,7 @@ Pasting an image URL works for the owner but is too fiddly for family. Agreed di
 ## Progress
 
 - [x] Chunk 0: dev environment
-- [x] Chunk 1: accounts and sign-up (Google sign-in still to fix: dev client gives invalid_client; live needs its own Google client + provider setup)
+- [x] Chunk 1: accounts and sign-up (Google sign-in live Dec 2026: one published Google client serves dev + live; consent screen shows the Supabase domain until Google branding is verified)
 - [x] Chunk 2a: core reading data scoped
 - [x] Chunk 2b: rankings and tiers scoped
 - [x] Chunk 2c: Weesels, prompts, stories scoped
