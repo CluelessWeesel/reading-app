@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 import { computeStoryPayload } from "@/app/stories/generateStory";
 
 const STORY_TYPES = new Set(["recap", "wrapped"]);
@@ -9,6 +10,8 @@ const STORY_TYPES = new Set(["recap", "wrapped"]);
 // come back off that frozen row -- see the [id]/regenerate route for the
 // explicit, confirmed re-freeze action once a story already exists.
 export async function POST(request: NextRequest) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
@@ -29,10 +32,10 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { rows: existing } = await pool.query(`select id from generated_stories where story_type = $1 and period = $2`, [
-      story_type,
-      period,
-    ]);
+    const { rows: existing } = await pool.query(
+      `select id from generated_stories where user_id = $3 and story_type = $1 and period = $2`,
+      [story_type, period, user.id]
+    );
     // Generate is a one-time action -- an existing story for this
     // story_type/period is only ever re-frozen via the explicit, confirmed
     // regenerate route, never silently overwritten by calling this again.
@@ -43,13 +46,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const payload = await computeStoryPayload(story_type as "recap" | "wrapped", period);
+    const payload = await computeStoryPayload(user.id, story_type as "recap" | "wrapped", period);
 
     const { rows } = await pool.query(
-      `insert into generated_stories (story_type, period, payload)
-       values ($1, $2, $3)
+      `insert into generated_stories (user_id, story_type, period, payload)
+       values ($4, $1, $2, $3)
        returning id, story_type, period, payload, to_char(generated_at, 'YYYY-MM-DD"T"HH24:MI:SS') as generated_at, user_note`,
-      [story_type, period, JSON.stringify(payload)]
+      [story_type, period, JSON.stringify(payload), user.id]
     );
 
     return NextResponse.json(rows[0], { status: 201 });

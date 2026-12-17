@@ -78,8 +78,8 @@ async function getPromptAnswers(bookIds: number[]): Promise<PromptAnswer[]> {
 // Only Best Narration is ever narrator-credited (see weeselMath.ts's
 // creditedNarratorId) -- every other category stays author-credited, so
 // this naturally only ever surfaces Best Narration honours for a narrator.
-async function getWeesels(narratorId: number): Promise<WeeselRow[]> {
-  const [rows, categories] = await Promise.all([getWeeselRows(), getCategories()]);
+async function getWeesels(userId: string, narratorId: number): Promise<WeeselRow[]> {
+  const [rows, categories] = await Promise.all([getWeeselRows(userId), getCategories()]);
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
   return rows
     .filter((r) => creditedNarratorId(r, categoryNameOf(r, categoriesById)) === narratorId)
@@ -123,7 +123,7 @@ export default async function NarratorDetailPage({ params }: { params: Promise<{
   const [rankings, promptAnswers, weesels, grandTotalPages] = await Promise.all([
     getRankings(userId, bookIds),
     getPromptAnswers(bookIds),
-    getWeesels(narratorId),
+    getWeesels(userId, narratorId),
     getGrandTotalPages(userId),
   ]);
 

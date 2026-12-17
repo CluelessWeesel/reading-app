@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { pool } from "@/lib/db";
+import { requireUserId } from "@/lib/auth";
 import { fraunces } from "../shared/fonts";
 import type { ColdOpenCardData, StoryCardData } from "../stories/types";
 
@@ -7,9 +8,10 @@ export const dynamic = "force-dynamic";
 
 type WrappedListRow = { period: string; payload: { cards: StoryCardData[]; final?: boolean } };
 
-async function getWrappedYears(): Promise<WrappedListRow[]> {
+async function getWrappedYears(userId: string): Promise<WrappedListRow[]> {
   const { rows } = await pool.query<WrappedListRow>(
-    `select period, payload from generated_stories where story_type = 'wrapped' order by period desc`
+    `select period, payload from generated_stories where user_id = $1 and story_type = 'wrapped' order by period desc`,
+    [userId]
   );
   return rows;
 }
@@ -19,7 +21,7 @@ function extractColdOpen(cards: StoryCardData[]): ColdOpenCardData | null {
 }
 
 export default async function WrappedArchivePage() {
-  const years = await getWrappedYears();
+  const years = await getWrappedYears(await requireUserId());
 
   return (
     <div className="min-h-full flex-1 px-4 py-8 sm:px-8 sm:py-12">

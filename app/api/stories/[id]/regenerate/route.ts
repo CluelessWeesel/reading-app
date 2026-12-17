@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 import { computeStoryPayload } from "@/app/stories/generateStory";
 
 // The one sanctioned way an already-frozen story's payload changes --
@@ -13,6 +14,8 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const { id } = await params;
   const idNum = Number(id);
   if (!Number.isInteger(idNum)) {
@@ -26,20 +29,20 @@ export async function POST(
 
   try {
     const { rows: existing } = await pool.query<{ story_type: "recap" | "wrapped"; period: string }>(
-      `select story_type, period from generated_stories where id = $1`,
-      [idNum]
+      `select story_type, period from generated_stories where id = $1 and user_id = $2`,
+      [idNum, user.id]
     );
     if (existing.length === 0) {
       return NextResponse.json({ error: "Story not found" }, { status: 404 });
     }
 
-    const payload = await computeStoryPayload(existing[0].story_type, existing[0].period);
+    const payload = await computeStoryPayload(user.id, existing[0].story_type, existing[0].period);
 
     const { rows } = await pool.query(
       `update generated_stories set payload = $1, generated_at = now()
-       where id = $2
+       where id = $2 and user_id = $3
        returning id, story_type, period, payload, to_char(generated_at, 'YYYY-MM-DD"T"HH24:MI:SS') as generated_at, user_note`,
-      [JSON.stringify(payload), idNum]
+      [JSON.stringify(payload), idNum, user.id]
     );
 
     return NextResponse.json(rows[0]);

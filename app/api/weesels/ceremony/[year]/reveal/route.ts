@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 
 function isFiniteNumber(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
@@ -10,6 +11,8 @@ function isFiniteNumber(v: unknown): v is number {
 // 'nominee' first -- lets you freely change your mind before sealing
 // without going through the post-seal amendment flow.
 export async function POST(request: NextRequest, { params }: { params: Promise<{ year: string }> }) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const { year: yearParam } = await params;
   const year = Number(yearParam);
   if (!Number.isInteger(year)) {
@@ -35,15 +38,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try {
     await client.query("BEGIN");
 
-    const { rows: sealedRows } = await client.query(`select 1 from weesel_years where year = $1`, [year]);
+    const { rows: sealedRows } = await client.query(`select 1 from weesel_years where user_id = $2 and year = $1`, [year, user.id]);
     if (sealedRows.length > 0) {
       await client.query("ROLLBACK");
       return NextResponse.json({ error: "This year is sealed." }, { status: 409 });
     }
 
     const { rows: winnerRows } = await client.query(
-      `select id from weesels where id = $1 and year = $2 and category_id = $3`,
-      [winner_weesel_id, year, category_id]
+      `select id from weesels where user_id = $4 and id = $1 and year = $2 and category_id = $3`,
+      [winner_weesel_id, year, category_id, user.id]
     );
     if (winnerRows.length === 0) {
       await client.query("ROLLBACK");
@@ -51,12 +54,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     }
 
     await client.query(
-      `update weesels set result = 'nominee' where year = $1 and category_id = $2 and result = 'winner' and id != $3`,
-      [year, category_id, winner_weesel_id]
+      `update weesels set result = 'nominee' where user_id = $4 and year = $1 and category_id = $2 and result = 'winner' and id != $3`,
+      [year, category_id, winner_weesel_id, user.id]
     );
     await client.query(
-      `update weesels set result = 'winner', citation = coalesce($1, citation) where id = $2`,
-      [typeof citation === "string" ? citation : null, winner_weesel_id]
+      `update weesels set result = 'winner', citation = coalesce($1, citation) where id = $2 and user_id = $3`,
+      [typeof citation === "string" ? citation : null, winner_weesel_id, user.id]
     );
 
     await client.query("COMMIT");

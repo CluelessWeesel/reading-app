@@ -121,8 +121,8 @@ export default async function RankingsPage() {
   const [data, bookHonours, sealedYears, seriesData, mainSeriesData, subSeriesData, adjustmentWindows, holdingCount] =
     await Promise.all([
       getRankingsData(userId),
-      getAllBookHonours(),
-      getSealedYears(),
+      getAllBookHonours(userId),
+      getSealedYears(userId),
       getSeriesRankingsData(userId, SERIES_LIST_NAMES[0]),
       getSeriesRankingsData(userId, SERIES_LIST_NAMES[1]),
       getSeriesRankingsData(userId, SERIES_LIST_NAMES[2]),

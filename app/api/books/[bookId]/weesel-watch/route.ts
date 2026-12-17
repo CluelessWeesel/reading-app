@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 
 // Replaces the whole set of watched categories for a book -- a shortlist,
 // not a commitment, so this is just an idempotent "set these" rather than
 // an append-only log.
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ bookId: string }> }) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const { bookId } = await params;
   const bookIdNum = Number(bookId);
   if (!Number.isInteger(bookIdNum)) {
@@ -19,14 +22,19 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     .map((v) => Number(v))
     .filter((v) => Number.isInteger(v));
 
+  const { rowCount: owned } = await pool.query(`select 1 from books where book_id = $1 and user_id = $2`, [bookIdNum, user.id]);
+  if (owned === 0) {
+    return NextResponse.json({ error: "Book not found" }, { status: 404 });
+  }
+
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    await client.query(`delete from weesel_watchlist where book_id = $1`, [bookIdNum]);
+    await client.query(`delete from weesel_watchlist where book_id = $1 and user_id = $2`, [bookIdNum, user.id]);
     for (const categoryId of categoryIds) {
       await client.query(
-        `insert into weesel_watchlist (book_id, category_id) values ($1, $2) on conflict do nothing`,
-        [bookIdNum, categoryId]
+        `insert into weesel_watchlist (user_id, book_id, category_id) values ($3, $1, $2) on conflict do nothing`,
+        [bookIdNum, categoryId, user.id]
       );
     }
     await client.query("COMMIT");

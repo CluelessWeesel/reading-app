@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 
 export async function POST(request: NextRequest) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const body = await request.json().catch(() => null);
   const bookId = Number((body as Record<string, unknown> | null)?.bookId);
   const excludeIds = (body as Record<string, unknown> | null)?.excludeIds;
@@ -14,11 +17,11 @@ export async function POST(request: NextRequest) {
     `select id, question
      from prompts
      where active
-       and id not in (select prompt_id from prompt_answers where book_id = $1)
+       and id not in (select prompt_id from prompt_answers where book_id = $1 and user_id = $3)
        and id != all($2::bigint[])
      order by random()
      limit 1`,
-    [bookId, excludeIdsNum]
+    [bookId, excludeIdsNum, user.id]
   );
 
   if (rows.length === 0) {

@@ -11,8 +11,8 @@ export async function getCategories(): Promise<WeeselCategory[]> {
   return rows;
 }
 
-export async function getSealedYears(): Promise<Set<number>> {
-  const { rows } = await pool.query<{ year: number }>(`select year from weesel_years`);
+export async function getSealedYears(userId: string): Promise<Set<number>> {
+  const { rows } = await pool.query<{ year: number }>(`select year from weesel_years where user_id = $1`, [userId]);
   return new Set(rows.map((r) => r.year));
 }
 
@@ -24,15 +24,15 @@ export type Amendment = {
   amended_at: string;
 };
 
-export async function getAmendments(year: number): Promise<Amendment[]> {
+export async function getAmendments(userId: string, year: number): Promise<Amendment[]> {
   const { rows } = await pool.query<Amendment>(
     `select a.id::int as id, a.category_id::int as category_id, wc.name as category_name, a.reason,
             to_char(a.amended_at, 'YYYY-MM-DD HH24:MI') as amended_at
      from weesel_amendments a
      left join weesel_categories wc on wc.id = a.category_id
-     where a.year = $1
+     where a.user_id = $2 and a.year = $1
      order by a.amended_at desc`,
-    [year]
+    [year, userId]
   );
   return rows;
 }
@@ -41,13 +41,14 @@ export async function getAmendments(year: number): Promise<Amendment[]> {
 // HonourBadge (app/shared/HonourBadge.tsx) expects, reused everywhere a
 // book or its author's honours surface (rankings rows, book/author headers,
 // home).
-export async function getAllBookHonours(): Promise<Map<number, HonourItem[]>> {
+export async function getAllBookHonours(userId: string): Promise<Map<number, HonourItem[]>> {
   const { rows } = await pool.query<{ book_id: number; year: number; category: string; result: "winner" | "nominee" }>(
     `select w.book_id, w.year, wc.name as category, w.result
      from weesels w
      join weesel_categories wc on wc.id = w.category_id
-     where w.book_id is not null
-     order by w.year desc`
+     where w.user_id = $1 and w.book_id is not null
+     order by w.year desc`,
+    [userId]
   );
   const map = new Map<number, HonourItem[]>();
   for (const r of rows) {
@@ -65,7 +66,7 @@ export async function getAllBookHonours(): Promise<Map<number, HonourItem[]>> {
 // don't have a book_id at all (Author of the Year, Best New Author, Most
 // Anticipated Author credit the nominee itself; Best Series credits
 // author_or_narrator). See weeselMath.ts for how these are chosen per row.
-export async function getWeeselRows(): Promise<WeeselRow[]> {
+export async function getWeeselRows(userId: string): Promise<WeeselRow[]> {
   const { rows } = await pool.query<WeeselRow>(
     `select w.id::int as id, w.year, w.category_id::int as category_id, w.book_id, w.nominee, w.author_or_narrator,
             w.result, w.citation,
@@ -78,7 +79,9 @@ export async function getWeeselRows(): Promise<WeeselRow[]> {
      left join authors a2 on a2.name = w.nominee
      left join authors a3 on a3.name = w.author_or_narrator
      left join narrators n on n.name = w.author_or_narrator
-     order by w.year asc, w.id asc`
+     where w.user_id = $1
+     order by w.year asc, w.id asc`,
+    [userId]
   );
   return rows;
 }

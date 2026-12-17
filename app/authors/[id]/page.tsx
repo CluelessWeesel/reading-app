@@ -82,8 +82,8 @@ async function getQueued(userId: string, authorId: number): Promise<QueuedEntry[
 // resolved) rather than matching the raw nominee/author_or_narrator text --
 // that text field holds the *narrator* for Best Narration rows, which would
 // otherwise silently miss those wins here.
-async function getWeesels(authorId: number): Promise<WeeselRow[]> {
-  const [rows, categories] = await Promise.all([getWeeselRows(), getCategories()]);
+async function getWeesels(userId: string, authorId: number): Promise<WeeselRow[]> {
+  const [rows, categories] = await Promise.all([getWeeselRows(userId), getCategories()]);
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
   return rows
     .filter((r) => creditedAuthorId(r, categoryNameOf(r, categoriesById)) === authorId)
@@ -179,7 +179,7 @@ export default async function AuthorDetailPage({ params }: { params: Promise<{ i
     getRankings(userId, bookIds),
     getPromptAnswers(bookIds),
     getQueued(userId, authorId),
-    getWeesels(authorId),
+    getWeesels(userId, authorId),
     getGrandTotalPages(userId),
   ]);
 

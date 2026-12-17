@@ -20,6 +20,14 @@ config({ path: path.join(process.cwd(), ".env.local") });
 
 const XLSX_PATH = path.join(process.cwd(), "data", "reading_data_gold.xlsx");
 
+// Retired with multi-user accounts: the full "delete every row, reinsert
+// from the spreadsheet" refresh below would wipe EVERY account's data, not
+// just the owner's, and the rows it inserts have no user_id. Kept for
+// history only -- the app itself is the source of truth now.
+throw new Error(
+  "import-data is retired: it deletes every row in every table (all accounts' data). The app is the source of truth now."
+);
+
 if (!process.env.DATABASE_URL) {
   throw new Error(
     "DATABASE_URL is not set. Add it to .env.local (Supabase dashboard -> Settings -> Database -> Connection string -> URI)."

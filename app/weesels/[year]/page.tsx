@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { fraunces } from "../../shared/fonts";
 import { getAuthorPhotoMap } from "../../shared/authorPhotos";
 import { getNarratorPhotoMap } from "../../shared/narratorPhotos";
+import { requireUserId } from "@/lib/auth";
 import { getAmendments, getCategories, getSealedYears, getWeeselRows } from "../data";
 import { computeYearCategoryBlocks } from "../weeselMath";
 import { AmendControl } from "./AmendControl";
@@ -15,13 +16,14 @@ export default async function WeeselYearPage({ params }: { params: Promise<{ yea
   const year = Number(yearParam);
   if (!Number.isInteger(year)) notFound();
 
+  const userId = await requireUserId();
   const [categories, sealedYears, rows, photos, narratorPhotos, amendments] = await Promise.all([
     getCategories(),
-    getSealedYears(),
-    getWeeselRows(),
+    getSealedYears(userId),
+    getWeeselRows(userId),
     getAuthorPhotoMap(),
     getNarratorPhotoMap(),
-    getAmendments(year),
+    getAmendments(userId, year),
   ]);
   const sealed = sealedYears.has(year);
   const yearRows = rows.filter((r) => r.year === year);

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { fraunces } from "../shared/fonts";
+import { requireUserId } from "@/lib/auth";
 import { getCategories, getSealedYears, getWeeselRows } from "./data";
 import { HallOfFame } from "./HallOfFame";
 import { SeasonTracker } from "./SeasonTracker";
@@ -17,7 +18,8 @@ export const dynamic = "force-dynamic";
 const YEARS = [2023, 2024, 2025, 2026];
 
 export default async function WeeselsPage() {
-  const [sealedYears, rows, categories] = await Promise.all([getSealedYears(), getWeeselRows(), getCategories()]);
+  const userId = await requireUserId();
+  const [sealedYears, rows, categories] = await Promise.all([getSealedYears(userId), getWeeselRows(userId), getCategories()]);
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
 
   const winnerCountByYear = new Map<number, number>();
@@ -64,7 +66,7 @@ export default async function WeeselsPage() {
           ))}
         </div>
 
-        {currentYearInSeason && <SeasonTracker year={currentYear} />}
+        {currentYearInSeason && <SeasonTracker userId={userId} year={currentYear} />}
 
         <HallOfFame
           bookCrowns={bookCrowns}

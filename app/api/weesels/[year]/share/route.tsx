@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { requireUser } from "@/lib/auth";
 import { getCategories, getSealedYears, getWeeselRows } from "@/app/weesels/data";
 import { computeYearCategoryBlocks } from "@/app/weesels/weeselMath";
 import { loadFraunces } from "@/app/weesels/share/loadFraunces";
@@ -16,12 +17,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ yea
     return new Response("Not found", { status: 404 });
   }
 
-  const sealedYears = await getSealedYears();
+  const { user, error } = await requireUser();
+  if (error) return error;
+  const sealedYears = await getSealedYears(user.id);
   if (!sealedYears.has(year)) {
     return new Response("This year isn't sealed yet.", { status: 404 });
   }
 
-  const [categories, rows] = await Promise.all([getCategories(), getWeeselRows()]);
+  const [categories, rows] = await Promise.all([getCategories(), getWeeselRows(user.id)]);
   const blocks = computeYearCategoryBlocks(year, rows, categories);
   const winners = blocks
     .filter((b) => b.status === "ran" && b.winner)

@@ -4,20 +4,22 @@ import { APP_START_YEAR } from "./recapMath";
 
 type WrappedFinalRow = { payload: { final?: boolean } };
 
-async function upsertWrapped(period: string): Promise<void> {
-  const payload = await computeStoryPayload("wrapped", period);
+async function upsertWrapped(userId: string, period: string): Promise<void> {
+  const payload = await computeStoryPayload(userId, "wrapped", period);
   await pool.query(
-    `insert into generated_stories (story_type, period, payload) values ('wrapped', $1, $2) on conflict (story_type, period) do nothing`,
-    [period, JSON.stringify(payload)]
+    `insert into generated_stories (user_id, story_type, period, payload) values ($3, 'wrapped', $1, $2)
+     on conflict (user_id, story_type, period) do nothing`,
+    [period, JSON.stringify(payload), userId]
   );
 }
 
-async function refreezeWrapped(period: string): Promise<void> {
-  const payload = await computeStoryPayload("wrapped", period);
-  await pool.query(`update generated_stories set payload = $2, generated_at = now() where story_type = 'wrapped' and period = $1`, [
-    period,
-    JSON.stringify(payload),
-  ]);
+async function refreezeWrapped(userId: string, period: string): Promise<void> {
+  const payload = await computeStoryPayload(userId, "wrapped", period);
+  await pool.query(
+    `update generated_stories set payload = $2, generated_at = now()
+     where user_id = $3 and story_type = 'wrapped' and period = $1`,
+    [period, JSON.stringify(payload), userId]
+  );
 }
 
 // Called on every home page load, same "cheap check almost always, real
@@ -34,27 +36,28 @@ async function refreezeWrapped(period: string): Promise<void> {
 //
 // Failures are swallowed (logged, not thrown), same reasoning as the recap
 // version: a generation hiccup shouldn't take the home page down with it.
-export async function ensureWrappedGenerated(today: string): Promise<void> {
+export async function ensureWrappedGenerated(userId: string, today: string): Promise<void> {
   const currentYear = Number(today.slice(0, 4));
   const month = Number(today.slice(5, 7));
 
   try {
     if (month === 12) {
-      const { rows } = await pool.query(`select 1 from generated_stories where story_type = 'wrapped' and period = $1`, [
-        String(currentYear),
-      ]);
-      if (rows.length === 0) await upsertWrapped(String(currentYear));
+      const { rows } = await pool.query(
+        `select 1 from generated_stories where user_id = $2 and story_type = 'wrapped' and period = $1`,
+        [String(currentYear), userId]
+      );
+      if (rows.length === 0) await upsertWrapped(userId, String(currentYear));
     }
 
     const lastYear = currentYear - 1;
     if (lastYear >= APP_START_YEAR) {
       const { rows } = await pool.query<WrappedFinalRow>(
-        `select payload from generated_stories where story_type = 'wrapped' and period = $1`,
-        [String(lastYear)]
+        `select payload from generated_stories where user_id = $2 and story_type = 'wrapped' and period = $1`,
+        [String(lastYear), userId]
       );
       const existing = rows[0];
-      if (!existing) await upsertWrapped(String(lastYear));
-      else if (existing.payload.final === false) await refreezeWrapped(String(lastYear));
+      if (!existing) await upsertWrapped(userId, String(lastYear));
+      else if (existing.payload.final === false) await refreezeWrapped(userId, String(lastYear));
     }
   } catch (err) {
     console.error("Failed to auto-generate/finalize Wrapped", err);

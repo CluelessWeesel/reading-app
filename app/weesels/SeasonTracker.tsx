@@ -32,15 +32,15 @@ function describeCategory(
   return `winner: ${status.winner.label}`;
 }
 
-export async function SeasonTracker({ year }: { year: number }) {
+export async function SeasonTracker({ userId, year }: { userId: string; year: number }) {
   const [categories, yearBooks, authorsFirstReadThisYear, shortlist] = await Promise.all([
     getCategories(),
-    getYearFinishedBooks(year),
-    getAuthorsFirstReadThisYear(year),
-    getWatchedShortlist(year),
+    getYearFinishedBooks(userId, year),
+    getAuthorsFirstReadThisYear(userId, year),
+    getWatchedShortlist(userId, year),
   ]);
   const activeCategories = categories.filter((c) => c.active);
-  const statuses = await getCategoryStatuses(year, activeCategories);
+  const statuses = await getCategoryStatuses(userId, year, activeCategories);
 
   const today = todayLocalIso();
   const daysUntil = daysBetweenInclusive(today, `${year}-12-25`) - 1;

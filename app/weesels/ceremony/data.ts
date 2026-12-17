@@ -2,16 +2,18 @@ import { pool } from "@/lib/db";
 import type { WeeselCategory } from "../types";
 import type { AuthorOption, CategoryStatus, ConfirmedNominee, WatchedSuggestion, YearFinishedBook } from "./types";
 
-export async function getYearFinishedBooks(year: number): Promise<YearFinishedBook[]> {
+// Every function here reads one user's own books/awards -- the ceremony is
+// a personal one.
+export async function getYearFinishedBooks(userId: string, year: number): Promise<YearFinishedBook[]> {
   const { rows } = await pool.query<YearFinishedBook>(
     `select b.book_id, b.title, b.author, b.author_id::int as author_id, a.photo_url as author_photo_url,
             b.cover_url, b.genre, b.subgenre, b.reread, b.indie, b.format_type, b.narrator, b.series,
             to_char(b.date_finished, 'YYYY-MM-DD') as date_finished
      from books b
      left join authors a on a.id = b.author_id
-     where b.date_finished is not null and extract(year from b.date_finished)::int = $1
+     where b.user_id = $2 and b.date_finished is not null and extract(year from b.date_finished)::int = $1
      order by b.date_finished asc`,
-    [year]
+    [year, userId]
   );
   return rows;
 }
@@ -19,19 +21,20 @@ export async function getYearFinishedBooks(year: number): Promise<YearFinishedBo
 // An author counts as "first read this year" if their earliest finish ever
 // (across all years) falls within this year -- not just their earliest
 // finish among this year's books, which every author would trivially match.
-export async function getAuthorsFirstReadThisYear(year: number): Promise<AuthorOption[]> {
+export async function getAuthorsFirstReadThisYear(userId: string, year: number): Promise<AuthorOption[]> {
   const { rows } = await pool.query<AuthorOption>(
     `select a.id::int as author_id, a.name, a.photo_url
      from authors a
      where exists (
        select 1 from books b
-       where b.author_id = a.id and b.date_finished is not null and extract(year from b.date_finished)::int = $1
+       where b.user_id = $2 and b.author_id = a.id and b.date_finished is not null and extract(year from b.date_finished)::int = $1
      )
      and (
-       select min(b2.date_finished) from books b2 where b2.author_id = a.id and b2.date_finished is not null
+       select min(b2.date_finished) from books b2
+       where b2.user_id = $2 and b2.author_id = a.id and b2.date_finished is not null
      ) >= make_date($1, 1, 1)
      order by a.name asc`,
-    [year]
+    [year, userId]
   );
   return rows;
 }
@@ -40,6 +43,7 @@ export async function getAuthorsFirstReadThisYear(year: number): Promise<AuthorO
 // category -- used both to pre-star already-included candidates and to
 // surface watched books the eligibility engine didn't auto-include.
 export async function getWatchlistByCategory(
+  userId: string,
   year: number
 ): Promise<Map<number, WatchedSuggestion[]>> {
   const { rows } = await pool.query<{
@@ -52,9 +56,9 @@ export async function getWatchlistByCategory(
     `select w.category_id::int as category_id, b.book_id, b.title, b.author, b.cover_url
      from weesel_watchlist w
      join books b on b.book_id = w.book_id
-     where b.date_finished is not null and extract(year from b.date_finished)::int = $1
+     where w.user_id = $2 and b.date_finished is not null and extract(year from b.date_finished)::int = $1
      order by b.title asc`,
-    [year]
+    [year, userId]
   );
   const map = new Map<number, WatchedSuggestion[]>();
   for (const r of rows) {
@@ -74,15 +78,15 @@ export type WatchedShortlistEntry = {
 // Same underlying data as getWatchlistByCategory, grouped by book instead
 // of by category -- the season tracker's "here's what you've been
 // shortlisting" view.
-export async function getWatchedShortlist(year: number): Promise<WatchedShortlistEntry[]> {
+export async function getWatchedShortlist(userId: string, year: number): Promise<WatchedShortlistEntry[]> {
   const { rows } = await pool.query<{ book_id: number; title: string; cover_url: string | null; category_name: string }>(
     `select b.book_id, b.title, b.cover_url, wc.name as category_name
      from weesel_watchlist w
      join books b on b.book_id = w.book_id
      join weesel_categories wc on wc.id = w.category_id
-     where b.date_finished is not null and extract(year from b.date_finished)::int = $1
+     where w.user_id = $2 and b.date_finished is not null and extract(year from b.date_finished)::int = $1
      order by b.title asc`,
-    [year]
+    [year, userId]
   );
   const byBook = new Map<number, WatchedShortlistEntry>();
   for (const r of rows) {
@@ -94,9 +98,14 @@ export async function getWatchedShortlist(year: number): Promise<WatchedShortlis
   return Array.from(byBook.values());
 }
 
-export async function getAllAuthors(): Promise<AuthorOption[]> {
+// Authors are shared across accounts; the manual-pick list only offers ones
+// this reader has actually read.
+export async function getAllAuthors(userId: string): Promise<AuthorOption[]> {
   const { rows } = await pool.query<AuthorOption>(
-    `select id::int as author_id, name, photo_url from authors order by name asc`
+    `select a.id::int as author_id, a.name, a.photo_url from authors a
+     where exists (select 1 from books b where b.author_id = a.id and b.user_id = $1)
+     order by a.name asc`,
+    [userId]
   );
   return rows;
 }
@@ -108,12 +117,12 @@ export async function getAllAuthors(): Promise<AuthorOption[]> {
 // year" rather than "finished this year" -- any book from the series
 // closed out in this year is enough to suggest it, same date_finished-year
 // convention as getYearFinishedBooks above.
-export async function getSeriesReadThisYear(year: number): Promise<string[]> {
+export async function getSeriesReadThisYear(userId: string, year: number): Promise<string[]> {
   const { rows } = await pool.query<{ series: string }>(
     `select distinct series from books
-     where series is not null and date_finished is not null and extract(year from date_finished)::int = $1
+     where user_id = $2 and series is not null and date_finished is not null and extract(year from date_finished)::int = $1
      order by series asc`,
-    [year]
+    [year, userId]
   );
   return rows.map((r) => r.series);
 }
@@ -150,13 +159,14 @@ function toConfirmedNominee(r: WeeselRowWithLookups): ConfirmedNominee {
 // (has it been reviewed) and weesels rows for the year (its confirmed pool
 // and, once set, its winner) -- no separate "phase" is stored anywhere.
 export async function getCategoryStatuses(
+  userId: string,
   year: number,
   categories: WeeselCategory[]
 ): Promise<Map<number, CategoryStatus>> {
   const [{ rows: progressRows }, { rows: weeselRows }] = await Promise.all([
     pool.query<{ category_id: number }>(
-      `select category_id::int as category_id from weesel_ceremony_progress where year = $1`,
-      [year]
+      `select category_id::int as category_id from weesel_ceremony_progress where user_id = $2 and year = $1`,
+      [year, userId]
     ),
     pool.query<WeeselRowWithLookups>(
       `select w.id::int as id, w.category_id::int as category_id, w.book_id, w.nominee, w.author_or_narrator,
@@ -168,9 +178,9 @@ export async function getCategoryStatuses(
        left join books b on b.book_id = w.book_id
        left join authors ba on ba.id = b.author_id
        left join authors na on na.name = w.nominee
-       where w.year = $1
+       where w.user_id = $2 and w.year = $1
        order by w.id asc`,
-      [year]
+      [year, userId]
     ),
   ]);
 

@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { requireUserId } from "@/lib/auth";
 import { getCategories, getSealedYears } from "../../data";
 import {
   getAllAuthors,
@@ -19,24 +20,25 @@ export default async function CeremonyPage({ params }: { params: Promise<{ year:
   const year = Number(yearParam);
   if (!Number.isInteger(year)) notFound();
 
-  const sealedYears = await getSealedYears();
+  const userId = await requireUserId();
+  const sealedYears = await getSealedYears(userId);
   if (sealedYears.has(year)) redirect(`/weesels/${year}`);
 
   const [categories, yearBooks, authorsFirstReadThisYear, allAuthors, watchlistByCategory, seriesReadThisYear] =
     await Promise.all([
       getCategories(),
-      getYearFinishedBooks(year),
-      getAuthorsFirstReadThisYear(year),
-      getAllAuthors(),
-      getWatchlistByCategory(year),
-      getSeriesReadThisYear(year),
+      getYearFinishedBooks(userId, year),
+      getAuthorsFirstReadThisYear(userId, year),
+      getAllAuthors(userId),
+      getWatchlistByCategory(userId, year),
+      getSeriesReadThisYear(userId, year),
     ]);
   // The ceremony runs in ascending prestige -- Best Narration (prestige_order
   // 11) first, Author of the Year (prestige_order 1) last -- the opposite of
   // getCategories()'s natural ordering, which every other Weesels surface
   // (archive pages, Hall of Fame) reads most-prestigious-first.
   const activeCategories = categories.filter((c) => c.active).reverse();
-  const statuses = await getCategoryStatuses(year, activeCategories);
+  const statuses = await getCategoryStatuses(userId, year, activeCategories);
 
   const categoryData: CeremonyCategoryData[] = activeCategories.map((category) => {
     const pool = computeCategoryPool(category, yearBooks, authorsFirstReadThisYear);

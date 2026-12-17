@@ -180,18 +180,18 @@ async function getTbrOwnedPagesRemaining(userId: string): Promise<number> {
   return rows[0].total;
 }
 
-async function getRecapStoryId(period: string): Promise<number | null> {
+async function getRecapStoryId(userId: string, period: string): Promise<number | null> {
   const { rows } = await pool.query<{ id: number }>(
-    `select id from generated_stories where story_type = 'recap' and period = $1`,
-    [period]
+    `select id from generated_stories where user_id = $2 and story_type = 'recap' and period = $1`,
+    [period, userId]
   );
   return rows[0]?.id ?? null;
 }
 
-async function getWrappedBannerInfo(year: number): Promise<{ final: boolean } | null> {
+async function getWrappedBannerInfo(userId: string, year: number): Promise<{ final: boolean } | null> {
   const { rows } = await pool.query<{ payload: { final?: boolean } }>(
-    `select payload from generated_stories where story_type = 'wrapped' and period = $1`,
-    [String(year)]
+    `select payload from generated_stories where user_id = $2 and story_type = 'wrapped' and period = $1`,
+    [String(year), userId]
   );
   if (rows.length === 0) return null;
   return { final: rows[0].payload.final !== false };
@@ -391,8 +391,8 @@ export default async function HomePage() {
   // that recap/Wrapped in time to also see it exist -- both living in the
   // same Promise.all would race and could show a blank banner on day 1
   // depending on which settled first.
-  await ensureLatestRecapGenerated(today);
-  await ensureWrappedGenerated(today);
+  await ensureLatestRecapGenerated(userId, today);
+  await ensureWrappedGenerated(userId, today);
 
   const [
     dailyRows,
@@ -432,8 +432,8 @@ export default async function HomePage() {
     getPredictionCandidates(userId),
     getSeriesRankingRows(userId),
     getPercentiles(userId),
-    getRecapStoryId(lastCompletedMonth(today)),
-    getWrappedBannerInfo(currentYear),
+    getRecapStoryId(userId, lastCompletedMonth(today)),
+    getWrappedBannerInfo(userId, currentYear),
   ]);
 
   const books: BookSummary[] = bookRows.map((b) => ({

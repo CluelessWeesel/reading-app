@@ -10,41 +10,51 @@ import type { StoryPayload, StoryType } from "./types";
 // every section needs to compare this month against the full history, so
 // unlike the generic wrapped path above, this always pulls everything
 // rather than a single date range.
-async function getRecapContext(): Promise<RecapContext> {
+// Every query is the one reader's own data -- a story is about one person.
+async function getRecapContext(userId: string): Promise<RecapContext> {
   const [booksRes, dailyRes, formatDailyRes, rankingsRes, weeselsRes, tbrRes, fiveStarRes] = await Promise.all([
     pool.query<RecapBook>(
       `select book_id, title, author, author_id::int as author_id, cover_url,
               score::float8 as score, page_count, word_count::float8 as word_count,
               format_type, predicted_score::float8 as predicted_score,
               to_char(date_finished, 'YYYY-MM-DD') as date_finished
-       from books`
+       from books
+       where user_id = $1`,
+      [userId]
     ),
     pool.query<{ date: string; pages: number }>(
       `select to_char(date, 'YYYY-MM-DD') as date, sum(pages)::int as pages
        from daily_reading
+       where user_id = $1
        group by date
-       order by date asc`
+       order by date asc`,
+      [userId]
     ),
     pool.query<{ date: string; pages: number; format_type: string | null }>(
       `select to_char(dr.date, 'YYYY-MM-DD') as date, dr.pages, b.format_type
        from daily_reading dr
        join books b on b.book_id = dr.book_id
-       where dr.book_id is not null`
+       where dr.user_id = $1 and dr.book_id is not null`,
+      [userId]
     ),
     pool.query<{ book_id: number; rank: number; total: number }>(
       `select br.book_id, br.rank, cnt.total
        from book_rankings br
-       join (select list_id, count(*)::int as total from book_rankings group by list_id) cnt
-         on cnt.list_id = br.list_id`
+       join (select list_id, count(*)::int as total from book_rankings where user_id = $1 group by list_id) cnt
+         on cnt.list_id = br.list_id
+       where br.user_id = $1`,
+      [userId]
     ),
     pool.query<{ book_id: number; category: string }>(
       `select w.book_id, wc.name as category
        from weesels w
        join weesel_categories wc on wc.id = w.category_id
-       where w.book_id is not null`
+       where w.user_id = $1 and w.book_id is not null`,
+      [userId]
     ),
     pool.query<{ added_at: string }>(
-      `select to_char(coalesce(owned_added_at, unowned_added_at, created_at), 'YYYY-MM-DD') as added_at from tbr`
+      `select to_char(coalesce(owned_added_at, unowned_added_at, created_at), 'YYYY-MM-DD') as added_at from tbr where user_id = $1`,
+      [userId]
     ),
     // Floored at 2023-01-01 -- an old five-star from before this app
     // tracked anything would inflate the drought record with a gap that
@@ -53,8 +63,9 @@ async function getRecapContext(): Promise<RecapContext> {
     pool.query<{ date_finished: string }>(
       `select to_char(date_finished, 'YYYY-MM-DD') as date_finished
        from books
-       where score = 5 and date_finished is not null and date_finished >= '2023-01-01'
-       order by date_finished asc`
+       where user_id = $1 and score = 5 and date_finished is not null and date_finished >= '2023-01-01'
+       order by date_finished asc`,
+      [userId]
     ),
   ]);
 
@@ -75,8 +86,8 @@ async function getRecapContext(): Promise<RecapContext> {
   };
 }
 
-async function computeRecapPayload(period: string): Promise<StoryPayload> {
-  const ctx = await getRecapContext();
+async function computeRecapPayload(userId: string, period: string): Promise<StoryPayload> {
+  const ctx = await getRecapContext(userId);
   const cards = buildRecapCards(ctx, period, todayLocalIso());
   return { cards };
 }
@@ -86,7 +97,7 @@ async function computeRecapPayload(period: string): Promise<StoryPayload> {
 // shape, so RECORD_GROUPS/leaderboardMath work against it unmodified) plus
 // predicted_score, which BookSummary doesn't carry but the prediction
 // report card needs.
-async function getWrappedContext(): Promise<WrappedContext> {
+async function getWrappedContext(userId: string): Promise<WrappedContext> {
   const [booksRes, docCountsRes, dailyRes, formatDailyRes, rankingsRes, weeselWinnersRes, sealedYearsRes, photosRes, fiveWordRes] =
     await Promise.all([
       pool.query<WrappedBook>(
@@ -97,27 +108,39 @@ async function getWrappedContext(): Promise<WrappedContext> {
                 predicted_score::float8 as predicted_score,
                 to_char(date_started, 'YYYY-MM-DD') as date_started,
                 to_char(date_finished, 'YYYY-MM-DD') as date_finished
-         from books`
+         from books
+         where user_id = $1`,
+        [userId]
       ),
       Promise.all([
-        pool.query<{ book_id: number; n: number }>(`select book_id, count(*)::int as n from book_ratings group by book_id`),
-        pool.query<{ book_id: number; n: number }>(`select book_id, count(*)::int as n from prompt_answers group by book_id`),
+        pool.query<{ book_id: number; n: number }>(
+          `select book_id, count(*)::int as n from book_ratings where user_id = $1 group by book_id`,
+          [userId]
+        ),
+        pool.query<{ book_id: number; n: number }>(
+          `select book_id, count(*)::int as n from prompt_answers where user_id = $1 group by book_id`,
+          [userId]
+        ),
       ]),
       pool.query<{ date: string; pages: number }>(
-        `select to_char(date, 'YYYY-MM-DD') as date, sum(pages)::int as pages from daily_reading group by date order by date asc`
+        `select to_char(date, 'YYYY-MM-DD') as date, sum(pages)::int as pages from daily_reading
+         where user_id = $1 group by date order by date asc`,
+        [userId]
       ),
       pool.query<{ date: string; pages: number; format_type: string | null; book_id: number }>(
         `select to_char(dr.date, 'YYYY-MM-DD') as date, dr.pages, b.format_type, dr.book_id
          from daily_reading dr
          join books b on b.book_id = dr.book_id
-         where dr.book_id is not null`
+         where dr.user_id = $1 and dr.book_id is not null`,
+        [userId]
       ),
       pool.query<{ book_id: number; year: number; rank: number; total: number }>(
         `select br.book_id, br.year, br.rank, cnt.total
          from book_rankings br
-         join (select list_id, count(*)::int as total from book_rankings group by list_id) cnt
+         join (select list_id, count(*)::int as total from book_rankings where user_id = $1 group by list_id) cnt
            on cnt.list_id = br.list_id
-         where br.book_id is not null`
+         where br.user_id = $1 and br.book_id is not null`,
+        [userId]
       ),
       // weesels.book_id is bigint (unlike books.book_id, a plain integer) --
       // pg returns bigint columns as strings by default, which would silently
@@ -127,12 +150,15 @@ async function getWrappedContext(): Promise<WrappedContext> {
         `select w.book_id::int as book_id, w.year, wc.name as category
          from weesels w
          join weesel_categories wc on wc.id = w.category_id
-         where w.result = 'winner' and w.book_id is not null`
+         where w.user_id = $1 and w.result = 'winner' and w.book_id is not null`,
+        [userId]
       ),
-      pool.query<{ year: number }>(`select year from weesel_years`),
+      pool.query<{ year: number }>(`select year from weesel_years where user_id = $1`, [userId]),
       pool.query<{ id: number; photo_url: string | null }>(`select id::int as id, photo_url from authors`),
       pool.query<FiveWordAnswer>(
-        `select book_id, answer from prompt_answers where prompt_id = 19 and answer is not null and length(trim(answer)) > 0`
+        `select book_id, answer from prompt_answers
+         where user_id = $1 and prompt_id = 19 and answer is not null and length(trim(answer)) > 0`,
+        [userId]
       ),
     ]);
 
@@ -171,15 +197,15 @@ async function getWrappedContext(): Promise<WrappedContext> {
   };
 }
 
-async function computeWrappedPayload(period: string): Promise<StoryPayload> {
+async function computeWrappedPayload(userId: string, period: string): Promise<StoryPayload> {
   const year = Number(period);
   const today = todayLocalIso();
   const currentYear = Number(today.slice(0, 4));
-  const ctx = await getWrappedContext();
+  const ctx = await getWrappedContext(userId);
   const cards = buildWrappedCards(ctx, year, today, currentYear);
   return { cards, final: year < currentYear };
 }
 
-export async function computeStoryPayload(storyType: StoryType, period: string): Promise<StoryPayload> {
-  return storyType === "recap" ? computeRecapPayload(period) : computeWrappedPayload(period);
+export async function computeStoryPayload(userId: string, storyType: StoryType, period: string): Promise<StoryPayload> {
+  return storyType === "recap" ? computeRecapPayload(userId, period) : computeWrappedPayload(userId, period);
 }

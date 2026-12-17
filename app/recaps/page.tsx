@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { pool } from "@/lib/db";
+import { requireUserId } from "@/lib/auth";
 import { fraunces } from "../shared/fonts";
 import type { StatTilesCardData, StoryCardData } from "../stories/types";
 
@@ -7,9 +8,10 @@ export const dynamic = "force-dynamic";
 
 type RecapListRow = { period: string; payload: { cards: StoryCardData[] } };
 
-async function getRecaps(): Promise<RecapListRow[]> {
+async function getRecaps(userId: string): Promise<RecapListRow[]> {
   const { rows } = await pool.query<RecapListRow>(
-    `select period, payload from generated_stories where story_type = 'recap' order by period desc`
+    `select period, payload from generated_stories where user_id = $1 and story_type = 'recap' order by period desc`,
+    [userId]
   );
   return rows;
 }
@@ -24,7 +26,7 @@ function extractStatTiles(cards: StoryCardData[]): StatTilesCardData | null {
 }
 
 export default async function RecapsArchivePage() {
-  const recaps = await getRecaps();
+  const recaps = await getRecaps(await requireUserId());
 
   return (
     <div className="min-h-full flex-1 px-4 py-8 sm:px-8 sm:py-12">

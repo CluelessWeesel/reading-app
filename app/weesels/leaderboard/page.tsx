@@ -1,4 +1,5 @@
 import { pool } from "@/lib/db";
+import { requireUserId } from "@/lib/auth";
 import { getNarratorPhotoMap } from "../../shared/narratorPhotos";
 import { getCategories, getWeeselRows } from "../data";
 import { AuthorWinsBoard } from "./AuthorWinsBoard";
@@ -15,8 +16,9 @@ async function getAuthorPhotos(): Promise<Record<number, string | null>> {
 }
 
 export default async function WeeselsLeaderboardPage() {
+  const userId = await requireUserId();
   const [rows, categories, photos, narratorPhotos] = await Promise.all([
-    getWeeselRows(),
+    getWeeselRows(userId),
     getCategories(),
     getAuthorPhotos(),
     getNarratorPhotoMap(),

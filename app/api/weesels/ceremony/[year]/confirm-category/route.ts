@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
+import { requireUser } from "@/lib/auth";
 import { MAX_NOMINEES } from "@/app/weesels/ceremony/constants";
 
 type CandidateInput = {
@@ -18,6 +19,8 @@ function isFiniteNumber(v: unknown): v is number {
 // marks it reviewed via weesel_ceremony_progress, whether or not it ended
 // up with any candidates at all.
 export async function POST(request: NextRequest, { params }: { params: Promise<{ year: string }> }) {
+  const { user, error } = await requireUser();
+  if (error) return error;
   const { year: yearParam } = await params;
   const year = Number(yearParam);
   if (!Number.isInteger(year)) {
@@ -43,15 +46,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   try {
     await client.query("BEGIN");
 
-    const { rows: sealedRows } = await client.query(`select 1 from weesel_years where year = $1`, [year]);
+    const { rows: sealedRows } = await client.query(`select 1 from weesel_years where user_id = $2 and year = $1`, [year, user.id]);
     if (sealedRows.length > 0) {
       await client.query("ROLLBACK");
       return NextResponse.json({ error: "This year is sealed." }, { status: 409 });
     }
 
     const { rows: existingProgress } = await client.query(
-      `select 1 from weesel_ceremony_progress where year = $1 and category_id = $2`,
-      [year, category_id]
+      `select 1 from weesel_ceremony_progress where user_id = $3 and year = $1 and category_id = $2`,
+      [year, category_id, user.id]
     );
     if (existingProgress.length > 0) {
       await client.query("ROLLBACK");
@@ -74,15 +77,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     for (const raw of candidates as CandidateInput[]) {
       if (typeof raw?.label !== "string" || !raw.label.trim()) continue;
       await client.query(
-        `insert into weesels (year, category, category_id, book_id, nominee, author_or_narrator, result)
-         values ($1, $2, $3, $4, $5, $6, 'nominee')`,
-        [year, categoryName, category_id, raw.book_id ?? null, raw.label.trim(), raw.sublabel ?? null]
+        `insert into weesels (user_id, year, category, category_id, book_id, nominee, author_or_narrator, result)
+         values ($7, $1, $2, $3, $4, $5, $6, 'nominee')`,
+        [year, categoryName, category_id, raw.book_id ?? null, raw.label.trim(), raw.sublabel ?? null, user.id]
       );
     }
 
     await client.query(
-      `insert into weesel_ceremony_progress (year, category_id) values ($1, $2)`,
-      [year, category_id]
+      `insert into weesel_ceremony_progress (user_id, year, category_id) values ($3, $1, $2)`,
+      [year, category_id, user.id]
     );
 
     await client.query("COMMIT");
