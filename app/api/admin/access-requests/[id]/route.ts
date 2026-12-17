@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
+import { approvalEmail, sendEmail } from "@/lib/email";
 import { createInviteCode } from "@/lib/inviteCodes";
 
-// Approve (issues a single-use invite code for this person) or decline a
-// pending request. Emailing the sign-up link comes later with Resend; for
-// now /admin shows the link to copy and send by hand.
+// Approve (issues a single-use invite code for this person and emails them
+// the sign-up link) or decline a pending request. If the email fails, /admin
+// still shows the link to copy and send by hand.
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { user, error } = await requireAdmin();
   if (error) return error;
@@ -22,8 +23,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const { rows } = await client.query<{ name: string; status: string }>(
-      `select name, status from access_requests where id = $1 for update`,
+    const { rows } = await client.query<{ name: string; email: string; status: string }>(
+      `select name, email, status from access_requests where id = $1 for update`,
       [idNum]
     );
     if (rows.length === 0) {
@@ -45,7 +46,16 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       idNum,
     ]);
     await client.query("COMMIT");
-    return NextResponse.json({ id: idNum, status, invite_code: code });
+
+    // Sent only after the commit, so an email never goes out for an approval
+    // that then rolled back. The link points at whichever site handled this
+    // request (localhost in dev, the real domain in production).
+    let emailed = false;
+    if (code) {
+      const signupUrl = `${request.nextUrl.origin}/signup?code=${encodeURIComponent(code)}`;
+      emailed = await sendEmail({ to: rows[0].email, ...approvalEmail(rows[0].name, signupUrl) });
+    }
+    return NextResponse.json({ id: idNum, status, invite_code: code, emailed });
   } catch (err) {
     await client.query("ROLLBACK").catch(() => {});
     console.error(err);

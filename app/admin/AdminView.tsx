@@ -80,6 +80,13 @@ export function AdminView({ codes, requests }: { codes: InviteCodeRow[]; request
     }
   }
 
+  async function decide(id: number, status: "approved" | "declined") {
+    const data = await send(`/api/admin/access-requests/${id}`, "PATCH", { status });
+    if (data?.status === "approved" && !data.emailed) {
+      setError("Approved, but the email didn't send -- use \"Copy sign-up link\" and send it yourself.");
+    }
+  }
+
   async function createCode(e: React.FormEvent) {
     e.preventDefault();
     const ok = await send("/api/admin/invite-codes", "POST", {
@@ -123,7 +130,7 @@ export function AdminView({ codes, requests }: { codes: InviteCodeRow[]; request
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => send(`/api/admin/access-requests/${r.id}`, "PATCH", { status: "approved" })}
+                      onClick={() => decide(r.id, "approved")}
                       className="rounded-full bg-accent px-4 py-1 text-xs font-semibold text-on-accent disabled:opacity-50"
                     >
                       Approve
@@ -131,7 +138,7 @@ export function AdminView({ codes, requests }: { codes: InviteCodeRow[]; request
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => send(`/api/admin/access-requests/${r.id}`, "PATCH", { status: "declined" })}
+                      onClick={() => decide(r.id, "declined")}
                       className="rounded-full border border-gold px-4 py-1 text-xs text-ink-warm-muted disabled:opacity-50"
                     >
                       Decline
@@ -144,7 +151,7 @@ export function AdminView({ codes, requests }: { codes: InviteCodeRow[]; request
                       <>
                         <code className="text-xs text-ink-warm-muted">{r.invite_code}</code>
                         <CopyLinkButton code={r.invite_code} />
-                        <span className="text-xs text-ink-warm-faint">-- send this to {r.email}</span>
+                        <span className="text-xs text-ink-warm-faint">-- emailed to {r.email}; copy it if it didn&apos;t arrive</span>
                       </>
                     )}
                   </>
