@@ -43,8 +43,8 @@ function EventRow({ e }: { e: ActivityEvent }) {
   const accent = KIND_ACCENT[e.kind];
   return (
     <li className="flex items-center gap-4 px-4 py-3">
-      <CoverThumb title={e.title} coverUrl={e.coverUrl} className={`aspect-[2/3] w-10 shadow-sm ${e.person.isMe ? "opacity-70" : ""}`} />
-      <div className={`min-w-0 flex-1 text-sm text-ink-warm-muted ${e.person.isMe ? "opacity-70" : ""}`}>
+      <CoverThumb title={e.title} coverUrl={e.coverUrl} className="aspect-[2/3] w-10 shadow-sm" />
+      <div className="min-w-0 flex-1 text-sm text-ink-warm-muted">
         <p className="leading-snug">
           {e.person.isMe ? (
             <span className="font-semibold text-ink-warm">You</span>
