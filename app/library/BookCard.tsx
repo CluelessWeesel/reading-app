@@ -1,6 +1,7 @@
 "use client";
 
 import { Cover } from "../shared/Cover";
+import { RecommendButton } from "../shared/RecommendButton";
 import { BookLink, OwnerLink, useReadOnly } from "../shared/ReadOnlyContext";
 import { fraunces } from "../shared/fonts";
 import { StarRating } from "./StarRating";
@@ -67,13 +68,18 @@ export function BookCard({
         </div>
       </div>
 
-      {!readOnly && <button
-        type="button"
-        onClick={() => onEditRequest(book.book_id)}
-        className="self-center px-0.5 text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 opacity-0 transition-opacity duration-150 hover:text-ink-warm group-hover:opacity-100"
-      >
-        Edit
-      </button>}
+      {!readOnly && (
+        <div className="flex items-center justify-center gap-2 opacity-0 transition-opacity duration-150 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
+          <button
+            type="button"
+            onClick={() => onEditRequest(book.book_id)}
+            className="px-0.5 text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
+          >
+            Edit
+          </button>
+          <RecommendButton bookId={book.book_id} title={book.title} hasScore={book.score != null} variant="icon" />
+        </div>
+      )}
     </div>
   );
 }

@@ -147,11 +147,14 @@ export function TbrView({
   allGenres,
   allSubgenres,
   resolvedPredictions,
+  tray,
 }: {
   entries: TbrEntry[];
   allGenres: string[];
   allSubgenres: string[];
   resolvedPredictions: ResolvedPrediction[];
+  // Your own TBR's "Recommended for you" tray, under the header.
+  tray?: React.ReactNode;
 }) {
   const readOnly = useReadOnly();
   const [entries, setEntries] = useState(initialEntries);
@@ -385,6 +388,8 @@ export function TbrView({
             </div>
           </div>
         </header>
+
+        {tray}
 
         {!readOnly && <TbrStatsPanel
           unpredictedCount={unpredictedCount}

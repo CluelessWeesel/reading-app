@@ -20,6 +20,9 @@ export type ActivityEvent = {
   score: number | null;
   // Finishes only, and only when the reader shared it.
   review: string | null;
+  // Starts and finishes of a book someone recommended (and the reader
+  // added) -- the sender's only signal, so dismissed ones never show.
+  recommendedBy: { name: string; isMe: boolean } | null;
   person: VisibleOwner;
 };
 
@@ -56,16 +59,25 @@ export async function getActivity(
     cover_url: string | null;
     score: number | null;
     review: string | null;
+    recommended_by: string | null;
+    recommended_by_id: string | null;
   }>(
     `select e.kind, to_char(e.on_date, 'YYYY-MM-DD') as date, b.book_id, b.user_id, b.title, b.author, b.cover_url,
             case when e.kind = 'finished' then b.score::float8 end as score,
-            case when e.kind = 'finished' and b.review_shared then nullif(trim(b.review), '') end as review
+            case when e.kind = 'finished' and b.review_shared then nullif(trim(b.review), '') end as review,
+            rec.display_name as recommended_by, rec.from_user as recommended_by_id
      from books b
      cross join lateral (values
        ('started', b.date_started),
        ('finished', case when upper(coalesce(b.status, '')) <> 'DNF' then b.date_finished end),
        ('dnf', b.dnf_on)
      ) as e(kind, on_date)
+     left join lateral (
+       select p.display_name, r.from_user from recommendations r join profiles p on p.user_id = r.from_user
+       where e.kind in ('started', 'finished') and r.to_user = b.user_id and r.status = 'accepted'
+         and r.book_key = book_key(b.title, b.author) and e.on_date >= r.created_at::date
+       order by r.created_at limit 1
+     ) rec on true
      where b.user_id = any($1::uuid[])
        and e.on_date is not null and e.on_date <= $2::date
        and ($3::text is null or e.kind = $3)
@@ -82,6 +94,7 @@ export async function getActivity(
     coverUrl: r.cover_url,
     score: r.score,
     review: r.review,
+    recommendedBy: r.recommended_by ? { name: r.recommended_by, isMe: r.recommended_by_id === viewerId } : null,
     person: byId.get(r.user_id)!,
   }));
 }

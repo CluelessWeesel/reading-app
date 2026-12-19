@@ -1,5 +1,6 @@
 "use client";
 
+import { RecommendButton } from "../shared/RecommendButton";
 import { BookLink, OwnerLink, useReadOnly } from "../shared/ReadOnlyContext";
 import { useMemo, useState } from "react";
 import { Cover } from "../shared/Cover";
@@ -327,13 +328,16 @@ export function BookTable({
                 </td>
                 <td className="px-2 py-1.5">
                   {!readOnly && (
-                    <button
-                      type="button"
-                      onClick={() => onEditRequest(book.book_id)}
-                      className="whitespace-nowrap text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
-                    >
-                      Edit
-                    </button>
+                    <span className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onEditRequest(book.book_id)}
+                        className="whitespace-nowrap text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
+                      >
+                        Edit
+                      </button>
+                      <RecommendButton bookId={book.book_id} title={book.title} hasScore={book.score != null} variant="icon" />
+                    </span>
                   )}
                 </td>
                 {shownColumns.map((col) => {

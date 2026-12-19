@@ -68,6 +68,8 @@ import { WrappedBanner } from "./stories/WrappedBanner";
 import { getActivity, getReadingNow } from "./den/data";
 import { DenActivityWidget } from "./home/widgets/DenActivityWidget";
 import { DenReadingWidget } from "./home/widgets/DenReadingWidget";
+import { DenRecsWidget } from "./home/widgets/DenRecsWidget";
+import { getReceived } from "@/lib/recommendations";
 
 export const dynamic = "force-dynamic";
 
@@ -422,6 +424,7 @@ export default async function HomePage() {
     wrappedBannerInfo,
     denActivity,
     denReading,
+    received,
   ] = await Promise.all([
     getDailyRows(userId, startDate, today),
     getFormatDailyRows(userId),
@@ -444,6 +447,7 @@ export default async function HomePage() {
     getWrappedBannerInfo(userId, currentYear),
     getActivity(userId, today, { limit: 5, othersOnly: true }),
     getReadingNow(userId, today, { othersOnly: true }),
+    getReceived(userId),
   ]);
 
   const books: BookSummary[] = bookRows.map((b) => ({
@@ -672,6 +676,11 @@ export default async function HomePage() {
         <Section
           label="Your people"
           items={[
+            received.some((r) => r.status === "pending") && {
+              key: "den-recs",
+              size: DenRecsWidget.size,
+              node: <DenRecsWidget recs={received.filter((r) => r.status === "pending")} />,
+            },
             denActivity.length > 0 && {
               key: "den-activity",
               size: DenActivityWidget.size,

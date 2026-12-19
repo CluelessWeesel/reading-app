@@ -30,11 +30,22 @@ async function signOut() {
   window.location.href = "/login";
 }
 
+function Dot({ count }: { count: number }) {
+  return (
+    <span
+      title={`${count} recommendation${count === 1 ? "" : "s"} waiting`}
+      className="ml-1 inline-block h-2 w-2 -translate-y-1.5 rounded-full bg-accent-coral"
+    />
+  );
+}
+
 function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export function NavBar({ isAdmin, displayName }: { isAdmin: boolean; displayName: string | null }) {
+// tbrBadge: recommendations waiting for you -- a dot on TBR (and on the
+// hamburger, which hides it on small screens).
+export function NavBar({ isAdmin, displayName, tbrBadge = 0 }: { isAdmin: boolean; displayName: string | null; tbrBadge?: number }) {
   const { libraryName, awardsName } = useNames();
   const labelFor = (link: (typeof LINKS)[number]) => (link.href === "/weesels" ? awardsName : link.label);
   const pathname = usePathname();
@@ -85,6 +96,7 @@ export function NavBar({ isAdmin, displayName }: { isAdmin: boolean; displayName
               }`}
             >
               {labelFor(link)}
+              {link.href === "/tbr" && tbrBadge > 0 && <Dot count={tbrBadge} />}
             </Link>
           ))}
         </div>
@@ -117,11 +129,12 @@ export function NavBar({ isAdmin, displayName }: { isAdmin: boolean; displayName
             aria-label={menuOpen ? "Close menu" : "Open menu"}
             aria-expanded={menuOpen}
             aria-controls="nav-menu"
-            className="rounded-full p-1.5 text-ink-warm-muted transition hover:bg-hover hover:text-ink-warm xl:hidden"
+            className="relative rounded-full p-1.5 text-ink-warm-muted transition hover:bg-hover hover:text-ink-warm xl:hidden"
           >
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
               {menuOpen ? <path d="M6 6L18 18M18 6L6 18" /> : <path d="M4 7H20M4 12H20M4 17H20" />}
             </svg>
+            {tbrBadge > 0 && !menuOpen && <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-accent-coral" />}
           </button>
         </div>
       </div>
@@ -141,6 +154,7 @@ export function NavBar({ isAdmin, displayName }: { isAdmin: boolean; displayName
                 }`}
               >
                 {labelFor(link)}
+              {link.href === "/tbr" && tbrBadge > 0 && <Dot count={tbrBadge} />}
               </Link>
             ))}
             {isAdmin && (

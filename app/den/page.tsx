@@ -68,6 +68,11 @@ function EventRow({ e }: { e: ActivityEvent }) {
             <span className="font-medium italic text-ink-warm">{e.title}</span>
           )}
           {e.author && <span className="text-ink-warm-faint"> by {e.author}</span>}
+          {e.recommendedBy && (
+            <span className="text-ink-warm-faint">
+              {" · "}recommended by <span className="font-medium text-ink-warm-muted">{e.recommendedBy.isMe ? "you" : e.recommendedBy.name}</span>
+            </span>
+          )}
         </p>
         {e.review && <ReviewSnippet text={e.review} />}
       </div>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Cover } from "@/app/shared/Cover";
 import { StarRating } from "@/app/library/StarRating";
+import { RecommendButton } from "@/app/shared/RecommendButton";
 import { fraunces } from "@/app/shared/fonts";
 import { HonourBadge } from "@/app/shared/HonourBadge";
 import type { HonourItem } from "@/app/shared/HonourBadge";
@@ -72,9 +73,12 @@ export function BookHeader({
           </div>
         )}
 
-        <EditTrigger className="mt-3 rounded-full border border-gold px-3 py-1 text-xs text-ink-warm-muted hover:text-ink-warm">
-          Edit
-        </EditTrigger>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <EditTrigger className="rounded-full border border-gold px-3 py-1 text-xs text-ink-warm-muted hover:text-ink-warm">
+            Edit
+          </EditTrigger>
+          <RecommendButton bookId={book.book_id} title={book.title} hasScore={book.score != null} />
+        </div>
       </div>
 
       <div className="shrink-0 text-right">

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { getCurrentUser } from "@/lib/auth";
+import { pendingCount } from "@/lib/recommendations";
 import { getNames } from "@/lib/names";
 import { NavBar } from "./NavBar";
 import { SITE_NAME } from "./shared/AuthShell";
@@ -31,6 +32,7 @@ export default async function RootLayout({
 }>) {
   const user = await getCurrentUser();
   const names = user ? await getNames(user) : { libraryName: SITE_NAME, awardsName: "Book Awards" };
+  const tbrBadge = user ? await pendingCount(user.id) : 0;
   return (
     <html
       lang="en"
@@ -47,7 +49,7 @@ export default async function RootLayout({
       </head>
       <body className="bg-texture min-h-full flex flex-col">
         <NamesProvider names={names}>
-          <NavBar isAdmin={user?.isAdmin ?? false} displayName={user?.displayName ?? null} />
+          <NavBar isAdmin={user?.isAdmin ?? false} displayName={user?.displayName ?? null} tbrBadge={tbrBadge} />
           {children}
           <NavigationOverlay />
         </NamesProvider>
