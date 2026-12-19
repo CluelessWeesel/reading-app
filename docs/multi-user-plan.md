@@ -138,6 +138,7 @@ Suggested pattern to make forgetting the filter harder: a small `lib/userDb.ts` 
 
 Pasting an image URL works for the owner but is too fiddly for family. Agreed direction:
 
+- [x] Done (Dec 2026): `lib/sharedCover.ts`, used by add-to-TBR and start-book; ties go to an admin's cover, then the most-used. `npm run backfill:shared-covers -- --user=<email>` fills an imported account.
 - **Book covers: shared by copy.** When anyone adds a book (TBR or start), copy the cover URL from the same book (normalised title + author) on any account. It's a copy, not a link: each user can change their own cover without affecting anyone else, and later changes don't propagate. No opt-in "default" setting for now.
 - **Automatic cover lookup** (Open Library / Google Books, by ISBN or title + author) so most books get a cover with no pasting, even the first copy. Pasting stays as the override.
 - **Upload button** for photos that only exist on someone's phone (mostly gateway starter photos of real people), stored in Supabase Storage (on the free plan).

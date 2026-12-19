@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { resolveAuthorId } from "@/app/shared/resolveAuthorId";
+import { findSharedCover } from "@/lib/sharedCover";
 
 function isFiniteNumber(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
@@ -110,15 +111,16 @@ export async function POST(request: NextRequest) {
     // silently never shows up on the author's page (its Queued strip
     // filters on tbr.author_id) despite the free-text author matching.
     const authorIdVal = await resolveAuthorId(pool, authorVal);
+    const coverVal = await findSharedCover(pool, title.trim(), authorVal);
 
     const { rows } = await pool.query(
       `insert into tbr as t (user_id, title, author, author_id, genre, subgenre, word_count, page_count, owned_or_format, owned,
          owned_added_at, unowned_added_at, gateway_book_id, gateway_person, gateway_source, gateway_note,
-         gateway_checked_at, library_uni, library_other)
+         gateway_checked_at, library_uni, library_other, cover_url)
        values ($17, $1, $2, $3, $4, $5, $6, $7, $8, $9,
          case when $9 = true then now() else null end,
          case when $9 = false then now() else null end,
-         $10, $11, $12, $13, case when $14 then now() else null end, $15, $16)
+         $10, $11, $12, $13, case when $14 then now() else null end, $15, $16, $18)
        returning t.id, t.title, t.author, t.genre, t.subgenre, t.word_count, t.page_count, t.owned_or_format,
          t.cover_url, t.owned, t.library_uni, t.library_other,
          to_char(t.created_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at,
@@ -147,6 +149,7 @@ export async function POST(request: NextRequest) {
         libraryUniVal,
         libraryOtherVal,
         user.id,
+        coverVal,
       ]
     );
     return NextResponse.json(rows[0], { status: 201 });

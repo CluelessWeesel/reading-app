@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { pool } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { resolveAuthorId } from "@/app/shared/resolveAuthorId";
+import { findSharedCover } from "@/lib/sharedCover";
 
 const FORMAT_TYPES = new Set(["audio", "physical", "ebook"]);
 
@@ -123,6 +124,9 @@ export async function POST(request: NextRequest) {
     // Resolved fresh from the author name every time (rather than trusting
     // tbr.author_id, which can itself be unlinked) -- see resolveAuthorId.
     const bookAuthorId = await resolveAuthorId(client, bookAuthor);
+    // No cover of its own yet: borrow one from anyone who already has this
+    // book (see findSharedCover).
+    bookCoverUrl ??= await findSharedCover(client, bookTitle, bookAuthor);
 
     const { rows: bookRows } = await client.query(
       `insert into books (user_id, title, author, genre, subgenre, cover_url, author_id, format_type, word_count, page_count, status, date_started, reread, predicted_score, predicted_margin, predicted_at, gateway_book_id, gateway_person, gateway_source, gateway_note, gateway_checked_at)
