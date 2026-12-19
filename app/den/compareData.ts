@@ -56,24 +56,26 @@ async function getTbr(userId: string): Promise<TbrBook[]> {
   return rows.map((r) => ({ title: r.title, author: r.author, coverUrl: r.cover_url, genre: r.genre }));
 }
 
-// Books with no cover of their own borrow one from any account that has
-// the same book -- the rule lib/sharedCover.ts applies when a book is added,
+// Books with no cover of their own borrow the master cover, or one from any
+// account with the same book -- the rule lib/sharedCover.ts applies when a
+// book is added,
 // here filling gaps in what's already there (e.g. "Steal from their shelf"
 // for a book they never gave a cover).
 async function fillCovers(shelves: Shelf[]): Promise<Shelf[]> {
   const missing = new Set<string>();
   for (const sh of shelves) for (const b of [...sh.books, ...(sh.tbr ?? [])]) if (!b.coverUrl) missing.add(bookKey(b.title, b.author));
   if (missing.size === 0) return shelves;
-  const { rows } = await pool.query<{ title: string; author: string | null; cover_url: string }>(
-    `select title, author, cover_url from books where cover_url is not null
+  // Master covers first, then whatever any account has.
+  const { rows } = await pool.query<{ k: string; cover_url: string }>(
+    `select book_key as k, cover_url, 0 as pri from master_covers
      union all
-     select title, author, cover_url from tbr where cover_url is not null`
+     select book_key(title, author), cover_url, 1 from books where cover_url is not null
+     union all
+     select book_key(title, author), cover_url, 1 from tbr where cover_url is not null
+     order by pri`
   );
   const covers = new Map<string, string>();
-  for (const r of rows) {
-    const k = bookKey(r.title, r.author);
-    if (missing.has(k) && !covers.has(k)) covers.set(k, r.cover_url);
-  }
+  for (const r of rows) if (missing.has(r.k) && !covers.has(r.k)) covers.set(r.k, r.cover_url);
   const fill = <T extends { title: string; author: string | null; coverUrl: string | null }>(b: T): T =>
     b.coverUrl ? b : { ...b, coverUrl: covers.get(bookKey(b.title, b.author)) ?? null };
   return shelves.map((sh) => ({ ...sh, books: sh.books.map(fill), tbr: sh.tbr?.map(fill) ?? null }));

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { fraunces } from "../shared/fonts";
@@ -106,7 +107,12 @@ export function AdminView({ codes, requests }: { codes: InviteCodeRow[]; request
 
   return (
     <div className="space-y-8">
-      <h1 className={`${fraunces.className} text-3xl font-semibold text-ink-warm sm:text-4xl`}>Admin</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className={`${fraunces.className} text-3xl font-semibold text-ink-warm sm:text-4xl`}>Admin</h1>
+        <Link href="/admin/covers" className="rounded-full border border-gold bg-surface-1 px-3 py-1 text-sm text-ink-warm-muted no-underline hover:text-ink-warm hover:no-underline">
+          Covers →
+        </Link>
+      </div>
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
       <section className="surface-flat rounded-2xl p-5">
