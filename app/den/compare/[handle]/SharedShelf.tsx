@@ -5,7 +5,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { CoverThumb } from "@/app/shared/CoverThumb";
 import { fraunces } from "@/app/shared/fonts";
 import { fieldClass, selectClass } from "@/app/shared/formControls";
-import { genreColor } from "@/app/shared/genreColors";
+import { genreColor, OTHER_GENRE_COLOR } from "@/app/shared/genreColors";
 import { StarRating } from "@/app/library/StarRating";
 import { computeOverlap, filterOptions, NO_FILTER, type Shelf, type ShelfFilter } from "../../overlapMath";
 import { RatedSideBySide } from "./RatedSideBySide";
@@ -112,24 +112,48 @@ function Filters({
   );
 }
 
+const MIX_TOP = 5;
+
+// Top 5 genres plus "Other", each in its fixed colour. Hovering a segment
+// or its legend entry spotlights that genre and greys the rest.
 function GenreMix({ books }: { books: { genre: string | null }[] }) {
+  const [hovered, setHovered] = useState<string | null>(null);
   const counts = new Map<string, number>();
   for (const b of books) if (b.genre) counts.set(b.genre, (counts.get(b.genre) ?? 0) + 1);
-  const total = [...counts.values()].reduce((s, n) => s + n, 0);
   if (counts.size < 2) return null;
-  const slices = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  const total = [...counts.values()].reduce((s, n) => s + n, 0);
+  const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  const rest = sorted.slice(MIX_TOP).reduce((s, [, n]) => s + n, 0);
+  const slices = [
+    ...sorted.slice(0, MIX_TOP).map(([g, n]) => ({ key: g, n, color: genreColor(g) })),
+    ...(rest > 0 ? [{ key: "Other", n: rest, color: OTHER_GENRE_COLOR }] : []),
+  ];
+  const dim = (key: string) => (hovered != null && hovered !== key ? "opacity-25" : "");
+
   return (
-    <div className="mb-4">
+    <div className="mb-4" onMouseLeave={() => setHovered(null)}>
       <div className="flex h-3 overflow-hidden rounded-full">
-        {slices.map(([g, n]) => (
-          <div key={g} title={`${g}: ${n}`} style={{ width: `${(n / total) * 100}%`, backgroundColor: genreColor(g) }} />
+        {slices.map((s) => (
+          <div
+            key={s.key}
+            onMouseEnter={() => setHovered(s.key)}
+            className={`transition-opacity ${dim(s.key)}`}
+            style={{ width: `${(s.n / total) * 100}%`, backgroundColor: s.color }}
+          />
         ))}
       </div>
       <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
-        {slices.map(([g, n]) => (
-          <span key={g} className="flex items-center gap-1.5 text-[11px] text-ink-warm-faint">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: genreColor(g) }} />
-            {g} <span className="tabular-nums">{n}</span>
+        {slices.map((s) => (
+          <span
+            key={s.key}
+            onMouseEnter={() => setHovered(s.key)}
+            className={`flex cursor-default items-center gap-1.5 text-[11px] transition-opacity ${
+              hovered === s.key ? "font-semibold text-ink-warm" : "text-ink-warm-faint"
+            } ${dim(s.key)}`}
+          >
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
+            {s.key} <span className="tabular-nums">{s.n}</span>
+            {hovered === s.key && <span className="tabular-nums">· {Math.round((s.n / total) * 100)}%</span>}
           </span>
         ))}
       </div>

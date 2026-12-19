@@ -56,6 +56,29 @@ async function getTbr(userId: string): Promise<TbrBook[]> {
   return rows.map((r) => ({ title: r.title, author: r.author, coverUrl: r.cover_url, genre: r.genre }));
 }
 
+// Books with no cover of their own borrow one from any account that has
+// the same book -- the rule lib/sharedCover.ts applies when a book is added,
+// here filling gaps in what's already there (e.g. "Steal from their shelf"
+// for a book they never gave a cover).
+async function fillCovers(shelves: Shelf[]): Promise<Shelf[]> {
+  const missing = new Set<string>();
+  for (const sh of shelves) for (const b of [...sh.books, ...(sh.tbr ?? [])]) if (!b.coverUrl) missing.add(bookKey(b.title, b.author));
+  if (missing.size === 0) return shelves;
+  const { rows } = await pool.query<{ title: string; author: string | null; cover_url: string }>(
+    `select title, author, cover_url from books where cover_url is not null
+     union all
+     select title, author, cover_url from tbr where cover_url is not null`
+  );
+  const covers = new Map<string, string>();
+  for (const r of rows) {
+    const k = bookKey(r.title, r.author);
+    if (missing.has(k) && !covers.has(k)) covers.set(k, r.cover_url);
+  }
+  const fill = <T extends { title: string; author: string | null; coverUrl: string | null }>(b: T): T =>
+    b.coverUrl ? b : { ...b, coverUrl: covers.get(bookKey(b.title, b.author)) ?? null };
+  return shelves.map((sh) => ({ ...sh, books: sh.books.map(fill), tbr: sh.tbr?.map(fill) ?? null }));
+}
+
 // Their review text never leaves the server -- stats only check whether a
 // review exists (records' "The Ghost"), so a placeholder keeps that intact.
 // Their TBR titles only travel if their TBR is shared.
@@ -94,15 +117,16 @@ export async function getCompareData(
   ]);
   const theirTbr = theirTbrVisible ? await getTbr(other.userId) : null;
 
-  const mine: Shelf = { books: shelves.get(viewer.id)!, tbr: myTbr, readingVisible: true };
+  const unfilledMine: Shelf = { books: shelves.get(viewer.id)!, tbr: myTbr, readingVisible: true };
   // What they're reading and what they gave up on are Library things --
   // without it, neither leaves the server.
   const theirBooks = shelves.get(other.userId)!;
-  const theirs: Shelf = {
+  const unfilledTheirs: Shelf = {
     books: theirLibraryVisible ? theirBooks : theirBooks.filter((b) => !b.dnf).map((b) => ({ ...b, reading: false })),
     tbr: theirTbr,
     readingVisible: theirLibraryVisible,
   };
+  const [mine, theirs] = await fillCovers([unfilledMine, unfilledTheirs]);
 
   return {
     me: { name: viewer.displayName, data: myStats },
