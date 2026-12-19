@@ -54,6 +54,14 @@ export default async function PeoplePage() {
                       {s.key === "weesels" ? p.awards_name?.trim() || "Book Awards" : s.label}
                     </Link>
                   ))}
+                  {p.sections.includes("stats") && (
+                    <Link
+                      href={`/den/compare/${p.handle}`}
+                      className="rounded-full border border-accent bg-accent px-3 py-0.5 text-xs text-on-accent no-underline hover:no-underline"
+                    >
+                      Compare with you
+                    </Link>
+                  )}
                 </div>
               </div>
             );

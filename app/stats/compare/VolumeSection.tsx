@@ -1,5 +1,6 @@
 "use client";
 
+import { ReadOnlyProvider } from "../../shared/ReadOnlyContext";
 import { RecordCard } from "../RecordCard";
 import type { RecordContext } from "../recordsMath";
 import { peakDay, goldenMonth } from "../recordsMath";
@@ -32,18 +33,34 @@ function recordContextFor(data: CompareScopeData, dailyRows: DailyRow[], formatD
   };
 }
 
+function MaybeReadOnly({ on, children }: { on: boolean; children: React.ReactNode }) {
+  return on ? <ReadOnlyProvider basePath="">{children}</ReadOnlyProvider> : <>{children}</>;
+}
+
+// The right-hand rows default to the left's: comparing two scopes of one
+// reader shares one history; comparing two readers (The Den) passes each
+// their own.
 export function VolumeSection({
   left,
   right,
   dailyRows,
   formatDailyRows,
   tbrEntries,
+  rightDailyRows = dailyRows,
+  rightFormatDailyRows = formatDailyRows,
+  rightTbrEntries = tbrEntries,
+  rightReadOnly = false,
 }: {
   left: CompareScopeData;
   right: CompareScopeData;
   dailyRows: DailyRow[];
   formatDailyRows: FormatDailyRow[];
   tbrEntries: TbrEntry[];
+  rightDailyRows?: DailyRow[];
+  rightFormatDailyRows?: FormatDailyRow[];
+  rightTbrEntries?: TbrEntry[];
+  // Another reader's records link to book pages you can't open -- render as text.
+  rightReadOnly?: boolean;
 }) {
   const leftNums = volumeNumbers(left);
   const rightNums = volumeNumbers(right);
@@ -64,7 +81,7 @@ export function VolumeSection({
   });
 
   const leftCtx = recordContextFor(left, dailyRows, formatDailyRows, tbrEntries);
-  const rightCtx = recordContextFor(right, dailyRows, formatDailyRows, tbrEntries);
+  const rightCtx = recordContextFor(right, rightDailyRows, rightFormatDailyRows, rightTbrEntries);
 
   return (
     <CompareSection title="Volume" verdict={verdict}>
@@ -83,9 +100,13 @@ export function VolumeSection({
       {leftCtx && rightCtx && (
         <div className="mt-4 grid grid-cols-2 gap-3">
           <RecordCard label="Best single day" current={peakDay(leftCtx)} />
-          <RecordCard label="Best single day" current={peakDay(rightCtx)} />
+          <MaybeReadOnly on={rightReadOnly}>
+            <RecordCard label="Best single day" current={peakDay(rightCtx)} />
+          </MaybeReadOnly>
           <RecordCard label="Biggest month" current={goldenMonth(leftCtx)} />
-          <RecordCard label="Biggest month" current={goldenMonth(rightCtx)} />
+          <MaybeReadOnly on={rightReadOnly}>
+            <RecordCard label="Biggest month" current={goldenMonth(rightCtx)} />
+          </MaybeReadOnly>
         </div>
       )}
     </CompareSection>

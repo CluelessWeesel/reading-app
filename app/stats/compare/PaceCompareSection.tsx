@@ -42,14 +42,21 @@ function WeekdayBars({ fingerprint, accent }: { fingerprint: WeekdayFingerprint;
   );
 }
 
+// rightDailyRows / rightBookLinks: see VolumeSection -- for two readers,
+// each side has its own history, and the other reader's books have no
+// /books page of yours to link to.
 export function PaceCompareSection({
   left,
   right,
   dailyRows,
+  rightDailyRows = dailyRows,
+  rightBookLinks = true,
 }: {
   left: CompareScopeData;
   right: CompareScopeData;
   dailyRows: DailyRow[];
+  rightDailyRows?: DailyRow[];
+  rightBookLinks?: boolean;
 }) {
   const leftRates = paceRates(left);
   const rightRates = paceRates(right);
@@ -62,7 +69,7 @@ export function PaceCompareSection({
   const rightPaceBoard = computeBookPaceLeaderboard(right.books, "all");
 
   const leftFingerprint = left.scope.kind === "year" ? computeWeekdayFingerprint(dailyRows, left.scope.year) : null;
-  const rightFingerprint = right.scope.kind === "year" ? computeWeekdayFingerprint(dailyRows, right.scope.year) : null;
+  const rightFingerprint = right.scope.kind === "year" ? computeWeekdayFingerprint(rightDailyRows, right.scope.year) : null;
 
   const verdict = computePaceVerdict({
     leftLabel: left.label,
@@ -114,7 +121,7 @@ export function PaceCompareSection({
                 <p className="mb-1 uppercase tracking-wide text-ink-warm-faint">{row.label}</p>
                 {row.right ? (
                   <>
-                    {row.right.bookId ? (
+                    {row.right.bookId && rightBookLinks ? (
                       <Link href={`/books/${row.right.bookId}`} className="text-ink-warm hover:underline">
                         {row.right.name}
                       </Link>

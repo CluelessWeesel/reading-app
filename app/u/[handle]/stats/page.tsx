@@ -10,7 +10,7 @@ export default async function SharedStatsPage({ params }: { params: Promise<{ ha
   const viewerId = await requireUserId();
   const profile = await getProfileByHandle((await params).handle);
   if (!profile || !(await canView(viewerId, profile.userId, "stats"))) notFound();
-  const data = await getStatsData(profile.userId);
+  const [data, tbrVisible] = await Promise.all([getStatsData(profile.userId), canView(viewerId, profile.userId, "tbr")]);
   return (
     <StatsView
       dailyRows={data.dailyRows}
@@ -19,7 +19,8 @@ export default async function SharedStatsPage({ params }: { params: Promise<{ ha
       goals={data.goals}
       seriesParents={data.seriesParents}
       allGenres={data.allGenres}
-      tbrEntries={data.tbrEntries}
+      // TBR titles feed one record; they only travel if the TBR is shared too.
+      tbrEntries={tbrVisible ? data.tbrEntries : []}
       appSettings={data.appSettings}
       today={data.today}
       currentYear={data.currentYear}
