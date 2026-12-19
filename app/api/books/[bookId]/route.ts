@@ -55,6 +55,7 @@ export async function PATCH(
     isbn,
     status,
     review,
+    review_shared,
     reason,
     historicalConfirmed,
     gateway_book_id,
@@ -143,6 +144,8 @@ export async function PATCH(
   const dateStartedVal = typeof date_started === "string" ? date_started || null : null;
   const dateFinishedVal = typeof date_finished === "string" ? date_finished || null : null;
   const reviewVal = typeof review === "string" ? review.trim() || null : null;
+  // Omitted = keep what's stored; an empty review is never shared.
+  const reviewSharedVal = typeof review_shared === "boolean" ? review_shared : null;
   const gatewayBookIdVal = typeof gateway_book_id === "number" ? gateway_book_id : null;
   const gatewayPersonVal = typeof gateway_person === "string" ? gateway_person.trim() || null : null;
   const gatewaySourceVal = typeof gateway_source === "string" ? gateway_source.trim() || null : null;
@@ -217,6 +220,7 @@ export async function PATCH(
          format_type = $10, word_count = $11, page_count = $12, narrator = $13,
          reread = $14, date_started = $15, date_finished = $16, isbn = $17, status = $18,
          review = $19, subgenre = $20,
+         review_shared = case when $19::text is null then false else coalesce($29::boolean, b.review_shared) end,
          author_id = $21, gateway_book_id = $22, gateway_person = $23, gateway_source = $24,
          gateway_note = $25,
          gateway_checked_at = case when $26 then coalesce(b.gateway_checked_at, now()) else b.gateway_checked_at end
@@ -224,7 +228,7 @@ export async function PATCH(
        returning
          b.book_id, b.title, b.author, b.series, b.genre, b.subgenre, b.year_released, b.year_read,
          b.format_raw, b.format_type, b.page_count, b.narrator, b.reread, b.isbn, b.status, b.cover_url,
-         b.review, b.legacy_notes,
+         b.review, b.review_shared, b.legacy_notes,
          b.series_number::float8 as series_number,
          b.score::float8 as score,
          b.word_count::float8 as word_count,
@@ -266,6 +270,7 @@ export async function PATCH(
         gatewayTouched,
         bookIdNum,
         user.id,
+        reviewSharedVal,
       ]
     );
 

@@ -18,6 +18,8 @@ export type ActivityEvent = {
   coverUrl: string | null;
   // Finishes only -- a start or DNF has no rating to show.
   score: number | null;
+  // Finishes only, and only when the reader shared it.
+  review: string | null;
   person: VisibleOwner;
 };
 
@@ -53,9 +55,11 @@ export async function getActivity(
     author: string | null;
     cover_url: string | null;
     score: number | null;
+    review: string | null;
   }>(
     `select e.kind, to_char(e.on_date, 'YYYY-MM-DD') as date, b.book_id, b.user_id, b.title, b.author, b.cover_url,
-            case when e.kind = 'finished' then b.score::float8 end as score
+            case when e.kind = 'finished' then b.score::float8 end as score,
+            case when e.kind = 'finished' and b.review_shared then nullif(trim(b.review), '') end as review
      from books b
      cross join lateral (values
        ('started', b.date_started),
@@ -77,6 +81,7 @@ export async function getActivity(
     author: r.author,
     coverUrl: r.cover_url,
     score: r.score,
+    review: r.review,
     person: byId.get(r.user_id)!,
   }));
 }

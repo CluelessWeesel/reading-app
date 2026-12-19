@@ -5,6 +5,7 @@ import { todayLocalIso } from "../shared/isoDate";
 import { StarRating } from "../library/StarRating";
 import { getActivity, type ActivityEvent, type ActivityKind } from "./data";
 import { dayHeading, KIND_ACCENT, KIND_LABEL } from "./denFormat";
+import { ReviewSnippet } from "./ReviewSnippet";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +43,7 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
 function EventRow({ e }: { e: ActivityEvent }) {
   const accent = KIND_ACCENT[e.kind];
   return (
-    <li className="flex items-center gap-4 px-4 py-3">
+    <li className={`flex gap-4 px-4 py-3 ${e.review ? "items-start" : "items-center"}`}>
       <CoverThumb title={e.title} coverUrl={e.coverUrl} className="aspect-[2/3] w-10 shadow-sm" />
       <div className="min-w-0 flex-1 text-sm text-ink-warm-muted">
         <p className="leading-snug">
@@ -68,6 +69,7 @@ function EventRow({ e }: { e: ActivityEvent }) {
           )}
           {e.author && <span className="text-ink-warm-faint"> by {e.author}</span>}
         </p>
+        {e.review && <ReviewSnippet text={e.review} />}
       </div>
       {e.kind === "finished" && e.score != null && (
         <span className="shrink-0 text-sm">

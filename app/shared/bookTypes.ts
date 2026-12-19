@@ -28,6 +28,9 @@ export type Book = {
   status: string | null;
   cover_url: string | null;
   review: string | null;
+  // Optional: only the queries that feed review editing select it; a PATCH
+  // without it keeps the stored value.
+  review_shared?: boolean;
   predicted_score: number | null;
   predicted_margin: number | null;
   predicted_at: string | null;

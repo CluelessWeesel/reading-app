@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { Book } from "../bookTypes";
+import { ShareReviewToggle } from "../ShareReviewToggle";
 import { CeremonyStepShell } from "./CeremonyStepShell";
 
 export function WrittenReviewStep({
@@ -20,6 +21,7 @@ export function WrittenReviewStep({
   onBack: () => void;
 }) {
   const [review, setReview] = useState(book.review ?? "");
+  const [shared, setShared] = useState(book.review_shared ?? false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,7 +36,7 @@ export function WrittenReviewStep({
       const res = await fetch(`/api/books/${book.book_id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...book, review: review.trim() }),
+        body: JSON.stringify({ ...book, review: review.trim(), review_shared: shared }),
       });
       const responseBody = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(responseBody.error || "Save failed.");
@@ -65,6 +67,7 @@ export function WrittenReviewStep({
           className="min-h-[220px] flex-1 rounded-lg border border-gold bg-surface-1 p-4 text-ink-warm outline-none focus:ring-2 focus:ring-accent/40"
           autoFocus
         />
+        <ShareReviewToggle checked={shared} onChange={setShared} disabled={!review.trim()} />
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       </div>
     </CeremonyStepShell>

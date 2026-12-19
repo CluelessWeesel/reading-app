@@ -1,6 +1,6 @@
 "use client";
 
-import { OwnerLink, useReadOnly } from "../shared/ReadOnlyContext";
+import { BookLink, OwnerLink, useReadOnly } from "../shared/ReadOnlyContext";
 import { useMemo, useState } from "react";
 import { Cover } from "../shared/Cover";
 import { fraunces } from "../shared/fonts";
@@ -349,9 +349,9 @@ export function BookTable({
                       } ${col.key === "title" ? `${fraunces.className} font-semibold` : ""}`}
                     >
                       {col.key === "title" ? (
-                        <OwnerLink href={`/books/${book.book_id}`} className="hover:underline">
+                        <BookLink bookId={book.book_id} reviewShared={Boolean(book.review_shared && book.review)} className="hover:underline">
                           {value}
-                        </OwnerLink>
+                        </BookLink>
                       ) : col.key === "author" && book.author_id != null ? (
                         <OwnerLink href={`/authors/${book.author_id}`} className="hover:underline">
                           {value}

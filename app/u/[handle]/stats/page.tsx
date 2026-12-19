@@ -15,7 +15,9 @@ export default async function SharedStatsPage({ params }: { params: Promise<{ ha
     <StatsView
       dailyRows={data.dailyRows}
       formatDailyRows={data.formatDailyRows}
-      books={data.books}
+      // Stats only check whether a review exists ("The Ghost" record), so
+      // the text itself stays on the server.
+      books={data.books.map((b) => ({ ...b, review: b.review?.trim() ? "(private)" : null }))}
       goals={data.goals}
       seriesParents={data.seriesParents}
       allGenres={data.allGenres}

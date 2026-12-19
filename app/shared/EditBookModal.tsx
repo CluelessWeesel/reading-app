@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { fraunces } from "./fonts";
+import { ShareReviewToggle } from "./ShareReviewToggle";
 import { fieldClass, modalLabelClass } from "./formControls";
 import { FORMAT_LABELS } from "./formatLabels";
 import { todayLocalIso } from "./isoDate";
@@ -49,6 +50,7 @@ type FormState = {
   isbn: string;
   status: string;
   review: string;
+  review_shared: boolean;
 };
 
 function toFormState(book: Book): FormState {
@@ -73,6 +75,7 @@ function toFormState(book: Book): FormState {
     isbn: book.isbn ?? "",
     status: book.status ?? "",
     review: book.review ?? "",
+    review_shared: book.review_shared ?? false,
   };
 }
 
@@ -211,6 +214,7 @@ export function EditBookModal({
       isbn: form.isbn.trim() || null,
       status: form.status.trim() || null,
       review: form.review.trim() || null,
+      review_shared: form.review_shared,
       gateway_book_id: gateway.gateway_book_id,
       gateway_person: gateway.gateway_person.trim() || null,
       gateway_source: gateway.gateway_source.trim() || null,
@@ -572,6 +576,7 @@ export function EditBookModal({
                 onChange={(e) => set("review", e.target.value)}
                 placeholder="No review yet."
               />
+              <ShareReviewToggle checked={form.review_shared} onChange={(v) => set("review_shared", v)} disabled={!form.review.trim()} />
             </div>
           )}
 

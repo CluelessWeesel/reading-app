@@ -1,7 +1,7 @@
 "use client";
 
 import { Cover } from "../shared/Cover";
-import { OwnerLink, useReadOnly } from "../shared/ReadOnlyContext";
+import { BookLink, OwnerLink, useReadOnly } from "../shared/ReadOnlyContext";
 import { fraunces } from "../shared/fonts";
 import { StarRating } from "./StarRating";
 import type { Book } from "../shared/bookTypes";
@@ -20,7 +20,7 @@ export function BookCard({
   const readOnly = useReadOnly();
   return (
     <div className="frame-book-card group flex flex-col gap-2">
-      <OwnerLink href={`/books/${book.book_id}`} className="mt-[18px] block">
+      <BookLink bookId={book.book_id} reviewShared={Boolean(book.review_shared && book.review)} className="mt-[18px] block">
         <Cover
           id={book.book_id}
           title={book.title}
@@ -30,7 +30,7 @@ export function BookCard({
           roundedClassName="rounded-xl"
           className="aspect-[2/3] w-full"
         />
-      </OwnerLink>
+      </BookLink>
 
       {/* Fixed total height (not a per-line min-height guess) with the
           footer pinned to the bottom via mt-auto -- guarantees every card's
@@ -38,9 +38,9 @@ export function BookCard({
           font-rounding, or whether a book has a series/sort label. */}
       <div className="flex h-32 flex-col gap-0.5 px-0.5">
         <h2 className={`${fraunces.className} line-clamp-2 text-base font-semibold leading-snug text-ink-warm`}>
-          <OwnerLink href={`/books/${book.book_id}`} className="hover:underline">
+          <BookLink bookId={book.book_id} reviewShared={Boolean(book.review_shared && book.review)} className="hover:underline">
             {book.title}
-          </OwnerLink>
+          </BookLink>
         </h2>
         <p className="truncate text-sm text-ink-warm-muted">
           {book.author_id != null ? (
