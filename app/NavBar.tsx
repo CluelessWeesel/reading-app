@@ -68,18 +68,19 @@ export function NavBar({ isAdmin, displayName }: { isAdmin: boolean; displayName
       className="relative z-40 border-b border-gold bg-surface-2 px-4 py-3 backdrop-blur-sm transition-colors duration-300 sm:px-8"
     >
       <div className="mx-auto flex max-w-6xl items-center gap-4">
-        <Link href="/" className={`${fraunces.className} mr-2 text-lg font-semibold text-ink-warm no-underline hover:no-underline`}>
+        <Link href="/" className={`${fraunces.className} mr-2 min-w-0 max-w-[220px] truncate whitespace-nowrap text-lg font-semibold text-ink-warm no-underline hover:no-underline`}>
           {libraryName}
         </Link>
-        {/* Nine links plus the title, Admin and your name need ~1120px on
-            one row, so below xl they collapse into the hamburger menu
-            instead of overflowing. */}
-        <div className="hidden items-center gap-4 xl:flex">
+        {/* Ten links plus the title, Admin and your name need ~1100px on
+            one row, so below xl they collapse into the hamburger menu.
+            Labels never wrap -- a cramped row would rather truncate the
+            library name than break onto two lines. */}
+        <div className="hidden shrink-0 items-center gap-0.5 xl:flex">
           {LINKS.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              className={`rounded-full px-3 py-1 text-sm no-underline transition hover:no-underline ${
+              className={`whitespace-nowrap rounded-full px-3 py-1 text-sm no-underline transition hover:no-underline ${
                 isActive(pathname, link.href) ? "bg-accent text-on-accent" : "text-ink-warm-muted hover:text-ink-warm"
               }`}
             >
@@ -87,11 +88,11 @@ export function NavBar({ isAdmin, displayName }: { isAdmin: boolean; displayName
             </Link>
           ))}
         </div>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           {isAdmin && (
             <Link
               href="/admin"
-              className={`hidden rounded-full px-3 py-1 text-sm no-underline transition hover:no-underline xl:block ${
+              className={`hidden whitespace-nowrap rounded-full px-3 py-1 text-sm no-underline transition hover:no-underline xl:block ${
                 isActive(pathname, "/admin") ? "bg-accent text-on-accent" : "text-ink-warm-muted hover:text-ink-warm"
               }`}
             >
