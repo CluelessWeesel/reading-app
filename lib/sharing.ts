@@ -38,6 +38,23 @@ export async function canView(viewerId: string, ownerId: string, section: Sharea
   return (await getSharedSections(ownerId)).has(section);
 }
 
+export type VisibleOwner = PublicProfile & { isMe: boolean };
+
+// canView turned around for lists that span accounts (The Den's feed):
+// every account whose `section` the viewer can see -- the viewer plus
+// whoever switched it on. Narrows with circles exactly like canView.
+export async function getVisibleOwners(viewerId: string, section: ShareableSection): Promise<VisibleOwner[]> {
+  const { rows } = await pool.query<{ user_id: string; handle: string; display_name: string }>(
+    `select p.user_id, p.handle, p.display_name
+     from profiles p
+     where p.user_id = $1
+        or exists (select 1 from profile_sharing ps where ps.user_id = p.user_id and ps.section = $2 and ps.visible)
+     order by p.display_name`,
+    [viewerId, section]
+  );
+  return rows.map((r) => ({ userId: r.user_id, handle: r.handle, displayName: r.display_name, isMe: r.user_id === viewerId }));
+}
+
 export const HANDLE_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/;
 
 function slugify(name: string): string {

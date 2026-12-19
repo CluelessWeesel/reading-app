@@ -3,9 +3,12 @@ import { pool } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 
 // Mark DNF: the books row persists as a historical record (status='DNF'),
-// but it stops being "currently reading".
+// but it stops being "currently reading". The body may carry the reader's
+// local date ({ date: "YYYY-MM-DD" }) for dnf_on -- see app/api/log/route.ts
+// for why Postgres's current_date (UTC) is wrong ahead of UTC; without one,
+// the books_stamp_dnf_on trigger falls back to current_date.
 export async function POST(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ bookId: string }> }
 ) {
   const { user, error } = await requireUser();
@@ -15,14 +18,17 @@ export async function POST(
   if (!Number.isInteger(bookIdNum)) {
     return NextResponse.json({ error: "Invalid book id" }, { status: 400 });
   }
+  const body = await request.json().catch(() => null);
+  const date = body?.date;
+  const dnfOn = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null;
 
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
 
     const { rowCount } = await client.query(
-      `update books set status = 'DNF' where book_id = $1 and user_id = $2`,
-      [bookIdNum, user.id]
+      `update books set status = 'DNF', dnf_on = $3 where book_id = $1 and user_id = $2`,
+      [bookIdNum, user.id, dnfOn]
     );
     if (rowCount === 0) {
       await client.query("ROLLBACK");

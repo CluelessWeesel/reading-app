@@ -65,6 +65,9 @@ import { ensureLatestRecapGenerated, lastCompletedMonth } from "./stories/ensure
 import { RecapBanner } from "./stories/RecapBanner";
 import { ensureWrappedGenerated } from "./stories/ensureWrapped";
 import { WrappedBanner } from "./stories/WrappedBanner";
+import { getActivity, getReadingNow } from "./den/data";
+import { DenActivityWidget } from "./home/widgets/DenActivityWidget";
+import { DenReadingWidget } from "./home/widgets/DenReadingWidget";
 
 export const dynamic = "force-dynamic";
 
@@ -417,6 +420,8 @@ export default async function HomePage() {
     percentiles,
     recapStoryId,
     wrappedBannerInfo,
+    denActivity,
+    denReading,
   ] = await Promise.all([
     getDailyRows(userId, startDate, today),
     getFormatDailyRows(userId),
@@ -437,6 +442,8 @@ export default async function HomePage() {
     getPercentiles(userId),
     getRecapStoryId(userId, lastCompletedMonth(today)),
     getWrappedBannerInfo(userId, currentYear),
+    getActivity(userId, today, { limit: 5, othersOnly: true }),
+    getReadingNow(userId, today, { othersOnly: true }),
   ]);
 
   const books: BookSummary[] = bookRows.map((b) => ({
@@ -659,6 +666,18 @@ export default async function HomePage() {
             },
             forecast && { key: "forecast", size: ForecastWidget.size, node: <ForecastWidget forecast={forecast} /> },
             thisWeek && { key: "this-week", size: ThisWeekWidget.size, node: <ThisWeekWidget week={thisWeek} /> },
+          ]}
+        />
+
+        <Section
+          label="Your people"
+          items={[
+            denActivity.length > 0 && {
+              key: "den-activity",
+              size: DenActivityWidget.size,
+              node: <DenActivityWidget events={denActivity} today={today} />,
+            },
+            denReading.length > 0 && { key: "den-reading", size: DenReadingWidget.size, node: <DenReadingWidget books={denReading} /> },
           ]}
         />
 

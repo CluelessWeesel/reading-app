@@ -97,7 +97,11 @@ export function CurrentlyReadingPanel() {
 
   async function handleDnf(bookId: number, title: string) {
     if (!window.confirm(`Mark "${title}" as DNF? It'll stay in your history but stop being "currently reading".`)) return;
-    const res = await fetch(`/api/current-books/${bookId}/dnf`, { method: "POST" });
+    const res = await fetch(`/api/current-books/${bookId}/dnf`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date: todayLocalIso() }),
+    });
     if (res.ok) refresh();
   }
 
