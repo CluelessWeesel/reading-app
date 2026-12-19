@@ -31,7 +31,7 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
     <Link
       href={href}
       className={`rounded-full border px-3 py-0.5 text-xs no-underline hover:no-underline ${
-        active ? "border-accent bg-accent text-on-accent" : "border-gold text-ink-warm-muted hover:text-ink-warm"
+        active ? "border-accent bg-accent text-on-accent" : "border-gold bg-surface-2 text-ink-warm-muted hover:text-ink-warm"
       }`}
     >
       {children}
@@ -42,9 +42,9 @@ function Chip({ href, active, children }: { href: string; active: boolean; child
 function EventRow({ e }: { e: ActivityEvent }) {
   const accent = KIND_ACCENT[e.kind];
   return (
-    <li className={`flex items-center gap-3 py-2.5 ${e.person.isMe ? "opacity-60" : ""}`}>
-      <CoverThumb title={e.title} coverUrl={e.coverUrl} className="aspect-[2/3] w-9" />
-      <div className="min-w-0 flex-1 text-sm text-ink-warm-muted">
+    <li className="flex items-center gap-4 px-4 py-3">
+      <CoverThumb title={e.title} coverUrl={e.coverUrl} className={`aspect-[2/3] w-10 shadow-sm ${e.person.isMe ? "opacity-70" : ""}`} />
+      <div className={`min-w-0 flex-1 text-sm text-ink-warm-muted ${e.person.isMe ? "opacity-70" : ""}`}>
         <p className="leading-snug">
           {e.person.isMe ? (
             <span className="font-semibold text-ink-warm">You</span>
@@ -121,11 +121,11 @@ export default async function DenActivityPage({ searchParams }: { searchParams: 
         <div className="space-y-6">
           {days.map((d) => (
             <section key={d.date}>
-              <div className="mb-1 flex items-center gap-3">
+              <div className="mb-2 flex items-center gap-3">
                 <h2 className="section-label shrink-0 text-xs font-semibold text-ink-warm-faint">{dayHeading(d.date, today)}</h2>
                 <div className="h-px flex-1 bg-gold-ink/25" />
               </div>
-              <ul className="divide-y divide-gold-ink/15">
+              <ul className="surface-flat divide-y divide-gold rounded-xl">
                 {d.events.map((e) => (
                   <EventRow key={`${e.kind}-${e.bookId}`} e={e} />
                 ))}

@@ -8,7 +8,7 @@ import { getReadingNow, type ReadingNowBook } from "../data";
 export const dynamic = "force-dynamic";
 
 function BookCard({ b }: { b: ReadingNowBook }) {
-  const cover = <CoverThumb title={b.title} coverUrl={b.coverUrl} className="aspect-[2/3] w-full" fillClassName="bg-surface-2" />;
+  const cover = <CoverThumb title={b.title} coverUrl={b.coverUrl} className="aspect-[2/3] w-full shadow-md" fillClassName="bg-surface-2" />;
   return (
     <div className="flex flex-col">
       {b.person.isMe ? (
@@ -53,10 +53,10 @@ export default async function DenReadingPage() {
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {groups.map((g) => (
-        <section key={g.person.userId} className={`surface-card rounded-xl p-4 ${g.person.isMe ? "opacity-70" : ""}`}>
+        <section key={g.person.userId} className="surface-flat rounded-xl p-4">
           <h2 className="mb-3 text-sm font-semibold text-ink-warm">
             {g.person.isMe ? (
-              "You"
+              <span className="rounded-full border border-gold px-2 py-0.5 text-xs font-medium text-ink-warm-muted">You</span>
             ) : (
               <Link href={`/u/${g.person.handle}`} className="hover:underline">
                 {g.person.displayName}
