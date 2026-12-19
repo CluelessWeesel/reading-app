@@ -106,54 +106,79 @@ function Hero({ me, them, headline, match }: { me: string; them: string; headlin
 
 // ---------- Tale of the tape ----------
 
-type TapeRow = { label: string; mine: number | null; theirs: number | null; show: (n: number) => string; contest: boolean };
+// `blurb` is set on the style rows -- they have no winner, so each says
+// what the difference means instead.
+type TapeRow = { label: string; mine: number | null; theirs: number | null; show: (n: number) => string; blurb?: string };
 
-function TaleOfTheTape({ rows, me, them }: { rows: TapeRow[]; me: string; them: string }) {
-  const contested = rows.filter((r) => r.contest && r.mine != null && r.theirs != null && r.mine !== r.theirs);
-  const myWins = contested.filter((r) => r.mine! > r.theirs!).length;
-  const theirWins = contested.length - myWins;
+function TapeBar({ row, scored }: { row: TapeRow; scored: boolean }) {
+  const a = row.mine ?? 0;
+  const b = row.theirs ?? 0;
+  const share = a + b > 0 ? a / (a + b) : 0.5;
+  const myWin = scored && a > b;
+  const theirWin = scored && b > a;
+  return (
+    <div className="grid grid-cols-[4.5rem_1fr_4.5rem] items-center gap-2 sm:grid-cols-[6rem_1fr_6rem]">
+      <span className={`truncate text-right text-sm tabular-nums ${myWin ? `font-semibold ${ME.text}` : "text-ink-warm-muted"}`}>
+        {myWin && "● "}
+        {row.mine != null ? row.show(row.mine) : "--"}
+      </span>
+      <div>
+        <p className="mb-1 text-center text-[10px] font-medium uppercase tracking-wide text-ink-warm-faint">{row.label}</p>
+        <div className="flex h-2 overflow-hidden rounded-full bg-hairline">
+          <div className={`${ME.bg} ${scored && !myWin ? "opacity-35" : ""}`} style={{ width: `${share * 100}%` }} />
+          <div className={`${THEM.bg} ${scored && !theirWin ? "opacity-35" : ""}`} style={{ width: `${(1 - share) * 100}%` }} />
+        </div>
+        {row.blurb && <p className="mt-1 text-center text-[10px] text-ink-warm-faint">{row.blurb}</p>}
+      </div>
+      <span className={`truncate text-sm tabular-nums ${theirWin ? `font-semibold ${THEM.text}` : "text-ink-warm-muted"}`}>
+        {row.theirs != null ? row.show(row.theirs) : "--"}
+        {theirWin && " ●"}
+      </span>
+    </div>
+  );
+}
+
+function TaleOfTheTape({ scored, style, me, them }: { scored: TapeRow[]; style: TapeRow[]; me: string; them: string }) {
+  const decided = scored.filter((r) => r.mine != null && r.theirs != null && r.mine !== r.theirs);
+  const myLeads = decided.filter((r) => r.mine! > r.theirs!).length;
+  const theirLeads = decided.length - myLeads;
+  const level = scored.length - decided.length;
 
   return (
     <CompareSection title="Tale of the tape">
-      <div className="mb-4 flex items-center justify-center gap-4">
-        <span className={`${fraunces.className} text-4xl font-semibold tabular-nums ${ME.text}`}>{myWins}</span>
-        <span className="text-xs uppercase tracking-wider text-ink-warm-faint">rounds</span>
-        <span className={`${fraunces.className} text-4xl font-semibold tabular-nums ${THEM.text}`}>{theirWins}</span>
+      <div className="mb-1 grid grid-cols-[1fr_auto_1fr] items-end gap-4">
+        <div className="text-right">
+          <span className={`${fraunces.className} text-5xl font-semibold tabular-nums ${ME.text}`}>{myLeads}</span>
+        </div>
+        <span className="pb-2 text-xs text-ink-warm-faint">of {scored.length}</span>
+        <div>
+          <span className={`${fraunces.className} text-5xl font-semibold tabular-nums ${THEM.text}`}>{theirLeads}</span>
+        </div>
       </div>
-      <div className="space-y-2.5">
-        {rows.map((r) => {
-          const a = r.mine ?? 0;
-          const b = r.theirs ?? 0;
-          const share = a + b > 0 ? a / (a + b) : 0.5;
-          const myWin = r.contest && a > b;
-          const theirWin = r.contest && b > a;
-          return (
-            <div key={r.label} className="grid grid-cols-[4.5rem_1fr_4.5rem] items-center gap-2 sm:grid-cols-[6rem_1fr_6rem]">
-              <span className={`truncate text-right text-sm tabular-nums ${myWin ? `font-semibold ${ME.text}` : "text-ink-warm-muted"}`}>
-                {r.mine != null ? r.show(r.mine) : "--"}
-              </span>
-              <div>
-                <p className="mb-1 text-center text-[10px] font-medium uppercase tracking-wide text-ink-warm-faint">
-                  {r.label}
-                  {!r.contest && " ·  no winner"}
-                </p>
-                <div className="flex h-2 overflow-hidden rounded-full bg-hairline">
-                  <div className={`${ME.bg} ${myWin || !r.contest ? "" : "opacity-40"}`} style={{ width: `${share * 100}%` }} />
-                  <div className={`${THEM.bg} ${theirWin || !r.contest ? "" : "opacity-40"}`} style={{ width: `${(1 - share) * 100}%` }} />
-                </div>
-              </div>
-              <span className={`truncate text-sm tabular-nums ${theirWin ? `font-semibold ${THEM.text}` : "text-ink-warm-muted"}`}>
-                {r.theirs != null ? r.show(r.theirs) : "--"}
-              </span>
-            </div>
-          );
-        })}
+      <p className="mb-5 text-center text-xs text-ink-warm-faint">
+        Categories each of you is ahead in -- the ● marks the leader on each line.
+        {level > 0 && ` ${level} level.`}
+      </p>
+      <div className="space-y-3">
+        {scored.map((r) => (
+          <TapeBar key={r.label} row={r} scored />
+        ))}
       </div>
       <p className="mt-4 border-t border-gold pt-3 text-sm text-ink-warm">
-        {myWins === theirWins
-          ? `Dead level -- ${myWins} rounds each.`
-          : `${myWins > theirWins ? me : them} takes it, ${Math.max(myWins, theirWins)} rounds to ${Math.min(myWins, theirWins)}.`}
+        {myLeads === theirLeads
+          ? `All square -- ahead in ${myLeads} categories each.`
+          : `${myLeads > theirLeads ? me : them} is ahead in ${Math.max(myLeads, theirLeads)} of the ${scored.length} categories.`}
       </p>
+
+      <div className="mt-6 border-t border-gold pt-4">
+        <p className={`${fraunces.className} text-base font-semibold text-ink-warm`}>Different, not better</p>
+        <p className="mb-4 text-xs text-ink-warm-faint">How you each read -- no winners here, just style.</p>
+        <div className="space-y-3">
+          {style.map((r) => (
+            <TapeBar key={r.label} row={r} scored={false} />
+          ))}
+        </div>
+      </div>
     </CompareSection>
   );
 }
@@ -247,19 +272,26 @@ export function HeadToHead({ me, them, match }: { me: Side; them: Side; match: T
   const longest = (d: CompareScopeData) => (d.books.length ? Math.max(...d.books.map((b) => b.page_count ?? 0)) : null);
   const fives = (h: typeof myHist) => h.buckets.find((b) => b.key === "5")?.count ?? 0;
 
-  const rows: TapeRow[] = [
-    { label: "Books finished", mine: l.booksFinished, theirs: r.booksFinished, show: fmt, contest: true },
-    { label: "Pages read", mine: l.totalPages, theirs: r.totalPages, show: fmt, contest: true },
-    { label: "Words read (est.)", mine: l.totalWordsEstimate, theirs: r.totalWordsEstimate, show: (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${(n / 1000).toFixed(0)}k`), contest: true },
-    { label: "Pages a day", mine: l.pagesPerDay, theirs: r.pagesPerDay, show: (n) => n.toFixed(1), contest: true },
-    { label: "Reading days", mine: l.readingDays, theirs: r.readingDays, show: fmt, contest: true },
-    { label: "Longest streak", mine: l.bestStreak, theirs: r.bestStreak, show: (n) => `${n}d`, contest: true },
-    { label: "Longest book", mine: longest(left), theirs: longest(right), show: (n) => `${fmt(n)}p`, contest: true },
-    { label: "Five-star reads", mine: fives(myHist), theirs: fives(theirHist), show: fmt, contest: true },
-    { label: "Average book", mine: l.avgBookLength, theirs: r.avgBookLength, show: (n) => `${fmt(n)}p`, contest: false },
-    { label: "Average score", mine: myHist.mean, theirs: theirHist.mean, show: (n) => `${n.toFixed(2)}★`, contest: false },
-    { label: "Audio share", mine: audioShare(left), theirs: audioShare(right), show: (n) => `${n.toFixed(0)}%`, contest: false },
-    { label: "Oldest book", mine: oldest(left), theirs: oldest(right), show: String, contest: false },
+  const distinct = (d: CompareScopeData, f: (b: CompareScopeData["books"][number]) => string | null) =>
+    new Set(d.books.map(f).filter((v): v is string => Boolean(v))).size;
+
+  const scored: TapeRow[] = [
+    { label: "Books finished", mine: l.booksFinished, theirs: r.booksFinished, show: fmt },
+    { label: "Pages read", mine: l.totalPages, theirs: r.totalPages, show: fmt },
+    { label: "Words read (est.)", mine: l.totalWordsEstimate, theirs: r.totalWordsEstimate, show: (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : `${(n / 1000).toFixed(0)}k`) },
+    { label: "Pages a day", mine: l.pagesPerDay, theirs: r.pagesPerDay, show: (n) => n.toFixed(1) },
+    { label: "Days spent reading", mine: l.readingDays, theirs: r.readingDays, show: fmt },
+    { label: "Longest streak", mine: l.bestStreak, theirs: r.bestStreak, show: (n) => `${n}d` },
+    { label: "Longest book", mine: longest(left), theirs: longest(right), show: (n) => `${fmt(n)}p` },
+    { label: "Different authors", mine: distinct(left, (b) => b.author?.trim().toLowerCase() || null), theirs: distinct(right, (b) => b.author?.trim().toLowerCase() || null), show: fmt },
+    { label: "Genres explored", mine: distinct(left, (b) => b.genre), theirs: distinct(right, (b) => b.genre), show: fmt },
+  ];
+  const style: TapeRow[] = [
+    { label: "Average book", mine: l.avgBookLength, theirs: r.avgBookLength, show: (n) => `${fmt(n)}p`, blurb: "Doorstoppers vs quick reads" },
+    { label: "Average score", mine: myHist.mean, theirs: theirHist.mean, show: (n) => `${n.toFixed(2)}★`, blurb: "Higher is a more generous grader" },
+    { label: "Five-star reads", mine: fives(myHist), theirs: fives(theirHist), show: fmt, blurb: "How often a book gets top marks" },
+    { label: "Audio share", mine: audioShare(left), theirs: audioShare(right), show: (n) => `${n.toFixed(0)}%`, blurb: "Of books finished" },
+    { label: "Oldest book", mine: oldest(left), theirs: oldest(right), show: String, blurb: "Earliest publication year" },
   ];
 
   const scopeText = scope.kind === "year" ? (scope.year === currentYear ? "this year" : `in ${scope.year}`) : "all-time";
@@ -290,7 +322,7 @@ export function HeadToHead({ me, them, match }: { me: Side; them: Side; match: T
         ))}
       </div>
 
-      <TaleOfTheTape rows={rows} me={me.name} them={them.name} />
+      <TaleOfTheTape scored={scored} style={style} me={me.name} them={them.name} />
 
       <CompareSection title="The race" verdict={scope.kind === "all" ? "All-time is drawn as each reader's average pace across a year." : null}>
         <RaceChart

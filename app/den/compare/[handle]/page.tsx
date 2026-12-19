@@ -14,7 +14,7 @@ export default async function DenComparePage({ params }: { params: Promise<{ han
   const profile = await getProfileByHandle((await params).handle);
   if (!profile || profile.userId === viewerId || !(await canView(viewerId, profile.userId, "stats"))) notFound();
 
-  const { me, them, overlap } = await getCompareData(viewer, profile);
+  const { me, them, mine, theirs, match } = await getCompareData(viewer, profile);
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -23,8 +23,8 @@ export default async function DenComparePage({ params }: { params: Promise<{ han
           ← Everyone
         </Link>
       </div>
-      <HeadToHead me={me} them={them} match={overlap.tasteMatch} />
-      <SharedShelf overlap={overlap} them={them.name} handle={them.handle} theirTbrShared={overlap.myReadOnTheirTbr != null} />
+      <HeadToHead me={me} them={them} match={match} />
+      <SharedShelf mine={mine} theirs={theirs} them={them.name} handle={them.handle} />
     </div>
   );
 }

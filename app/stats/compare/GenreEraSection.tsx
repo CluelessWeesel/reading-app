@@ -13,10 +13,8 @@ function avgReleaseYear(books: { year_released: number | null }[]): number | nul
   return withYear.reduce((sum, b) => sum + b.year_released, 0) / withYear.length;
 }
 
-// Every slice's accent is a CSS custom property reference (var(--accent-x)),
-// not a Tailwind utility class -- Tailwind's compiler can't see a
-// runtime-built class name, so this uses inline style the same way
-// WidgetCard.tsx's own accentStyle() already does for the same WidgetAccent type.
+// Each genre's fixed colour (shared/genreColors.ts) as an inline style --
+// Tailwind can't see runtime-built class names.
 function DietBars({ diet }: { diet: GenreDiet }) {
   return (
     <div className="space-y-1.5">
@@ -24,7 +22,7 @@ function DietBars({ diet }: { diet: GenreDiet }) {
         <div key={s.genre} className="flex items-center gap-2 text-xs">
           <span className="w-24 shrink-0 truncate text-ink-warm-faint">{s.genre}</span>
           <span className="h-3 flex-1 overflow-hidden rounded bg-hairline">
-            <span className="block h-full rounded" style={{ width: `${s.percent}%`, backgroundColor: `var(--accent-${s.accent})` }} />
+            <span className="block h-full rounded" style={{ width: `${s.percent}%`, backgroundColor: s.color }} />
           </span>
           <span className="w-10 shrink-0 text-right text-ink-warm">{s.percent.toFixed(0)}%</span>
         </div>

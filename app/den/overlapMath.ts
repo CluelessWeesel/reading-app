@@ -20,17 +20,28 @@ export type ShelfBook = {
   coverUrl: string | null;
   score: number | null;
   dateFinished: string | null;
+  genre: string | null;
   dnf: boolean;
   reading: boolean;
 };
-export type TbrBook = { title: string; author: string | null; coverUrl: string | null };
+export type TbrBook = { title: string; author: string | null; coverUrl: string | null; genre: string | null };
 
-export type Shelf = { books: ShelfBook[]; tbr: TbrBook[] | null };
+// tbr is null when it isn't shared with the viewer; readingVisible is
+// false when their Library isn't (current reads and DNFs live there).
+export type Shelf = { books: ShelfBook[]; tbr: TbrBook[] | null; readingVisible: boolean };
+
+// The shared shelf's filters. Genre and search narrow every list; year
+// narrows by when a book was finished (by either of you, for books you
+// both read) and leaves TBR-only lists alone, since nothing on a TBR has
+// a year yet.
+export type ShelfFilter = { year: number | null; genre: string | null; q: string };
+export const NO_FILTER: ShelfFilter = { year: null, genre: null, q: "" };
 
 export type BothRead = {
   title: string;
   author: string | null;
   coverUrl: string | null;
+  genre: string | null;
   // Mine, for linking to my own /books page.
   myBookId: number;
   myScore: number | null;
@@ -82,18 +93,27 @@ function byKey<T extends { title: string; author: string | null }>(list: T[]): M
   return m;
 }
 
-export function computeOverlap(mine: Shelf, theirs: Shelf, { theirReadingVisible }: { theirReadingVisible: boolean }): Overlap {
-  const myRead = byKey(mine.books.filter(finished));
-  const theirRead = byKey(theirs.books.filter(finished));
+export function computeOverlap(mine: Shelf, theirs: Shelf, filter: ShelfFilter = NO_FILTER): Overlap {
+  const q = filter.q.trim().toLowerCase();
+  const keep = <T extends { title: string; author: string | null; genre: string | null }>(b: T) =>
+    (filter.genre == null || b.genre === filter.genre) &&
+    (!q || b.title.toLowerCase().includes(q) || (b.author ?? "").toLowerCase().includes(q));
+  const inYear = (date: string | null) => filter.year == null || (date != null && date.startsWith(`${filter.year}-`));
+
+  const myBooks = mine.books.filter(keep);
+  const theirBooks = theirs.books.filter(keep);
+  const myRead = byKey(myBooks.filter(finished));
+  const theirRead = byKey(theirBooks.filter(finished));
 
   const bothRead: BothRead[] = [];
   for (const [k, m] of myRead) {
     const t = theirRead.get(k);
-    if (!t) continue;
+    if (!t || !(inYear(m.dateFinished) || inYear(t.dateFinished))) continue;
     bothRead.push({
       title: m.title,
       author: m.author,
       coverUrl: m.coverUrl ?? t.coverUrl,
+      genre: m.genre ?? t.genre,
       myBookId: m.bookId,
       myScore: m.score,
       theirScore: t.score,
@@ -110,7 +130,7 @@ export function computeOverlap(mine: Shelf, theirs: Shelf, { theirReadingVisible
   const countAuthors = (books: Map<string, ShelfBook>) => {
     const counts = new Map<string, { name: string; n: number }>();
     for (const b of books.values()) {
-      if (!b.author) continue;
+      if (!b.author || !inYear(b.dateFinished)) continue;
       const k = b.author.trim().toLowerCase();
       counts.set(k, { name: b.author.trim(), n: (counts.get(k)?.n ?? 0) + 1 });
     }
@@ -122,44 +142,54 @@ export function computeOverlap(mine: Shelf, theirs: Shelf, { theirReadingVisible
     .filter(([k]) => theirAuthors.has(k))
     .map(([k, v]) => ({ author: v.name, mine: v.n, theirs: theirAuthors.get(k)!.n }))
     .sort((a, b) => Math.min(b.mine, b.theirs) - Math.min(a.mine, a.theirs) || b.mine + b.theirs - (a.mine + a.theirs))
-    .slice(0, 8);
+    .slice(0, 10);
 
-  const myTbr = byKey(mine.tbr ?? []);
-  const theirTbr = theirs.tbr ? byKey(theirs.tbr) : null;
+  const myTbr = byKey((mine.tbr ?? []).filter(keep));
+  const theirTbr = theirs.tbr ? byKey(theirs.tbr.filter(keep)) : null;
 
   const theirReadOnMyTbr = [...myTbr.entries()]
-    .filter(([k]) => theirRead.has(k))
+    .filter(([k]) => theirRead.has(k) && inYear(theirRead.get(k)!.dateFinished))
     .map(([k, b]) => ({ ...b, coverUrl: b.coverUrl ?? theirRead.get(k)!.coverUrl, theirScore: theirRead.get(k)!.score }))
     .sort((a, b) => (b.theirScore ?? 0) - (a.theirScore ?? 0));
 
   const myReadOnTheirTbr = theirTbr
     ? [...theirTbr.entries()]
-        .filter(([k]) => myRead.has(k))
+        .filter(([k]) => myRead.has(k) && inYear(myRead.get(k)!.dateFinished))
         .map(([k, b]) => ({ ...b, coverUrl: myRead.get(k)!.coverUrl ?? b.coverUrl, myScore: myRead.get(k)!.score, myBookId: myRead.get(k)!.bookId }))
         .sort((a, b) => (b.myScore ?? 0) - (a.myScore ?? 0))
     : null;
 
-  const bothTbr = theirTbr ? [...myTbr.entries()].filter(([k]) => theirTbr.has(k)).map(([, b]) => b) : null;
+  const bothTbr = theirTbr && filter.year == null ? [...myTbr.entries()].filter(([k]) => theirTbr.has(k)).map(([, b]) => b) : theirTbr ? [] : null;
 
-  const myReading = byKey(mine.books.filter((b) => b.reading));
-  const readingTogether = theirReadingVisible
-    ? theirs.books
+  const myReading = byKey(myBooks.filter((b) => b.reading));
+  const readingTogether = theirs.readingVisible
+    ? theirBooks
         .filter((b) => b.reading && myReading.has(bookKey(b.title, b.author)))
         .map((b) => ({ title: b.title, author: b.author, coverUrl: myReading.get(bookKey(b.title, b.author))!.coverUrl ?? b.coverUrl }))
     : null;
 
-  const myDnf = byKey(mine.books.filter((b) => b.dnf));
-  const bothDnf = theirs.books
+  const myDnf = byKey(myBooks.filter((b) => b.dnf));
+  const bothDnf = theirBooks
     .filter((b) => b.dnf && myDnf.has(bookKey(b.title, b.author)))
     .map((b) => ({ title: b.title, author: b.author, coverUrl: b.coverUrl }));
 
-  const myAll = new Set([...mine.books.map((b) => bookKey(b.title, b.author)), ...myTbr.keys()]);
+  // Everything I've touched, unfiltered -- a book I've read in another
+  // genre/year still isn't one to steal.
+  const myAll = new Set([...mine.books.map((b) => bookKey(b.title, b.author)), ...(mine.tbr ?? []).map((b) => bookKey(b.title, b.author))]);
   const steal = [...theirRead.entries()]
-    .filter(([k, b]) => !myAll.has(k) && b.score != null && b.score >= 4.5)
+    .filter(([k, b]) => !myAll.has(k) && b.score != null && b.score >= 4.5 && inYear(b.dateFinished))
     .map(([, b]) => b)
     .sort((a, b) => b.score! - a.score! || (b.dateFinished ?? "").localeCompare(a.dateFinished ?? ""))
     .slice(0, 12)
     .map((b) => ({ title: b.title, author: b.author, coverUrl: b.coverUrl, theirScore: b.score! }));
 
   return { bothRead, tasteMatch: match, sharedAuthors, theirReadOnMyTbr, myReadOnTheirTbr, bothTbr, readingTogether, bothDnf, steal };
+}
+
+// What the filters can offer: every finish year and genre on either shelf.
+export function filterOptions(mine: Shelf, theirs: Shelf): { years: number[]; genres: string[] } {
+  const all = [...mine.books, ...theirs.books];
+  const years = new Set(all.map((b) => b.dateFinished?.slice(0, 4)).filter((y): y is string => Boolean(y)).map(Number));
+  const genres = new Set([...all, ...(mine.tbr ?? []), ...(theirs.tbr ?? [])].map((b) => b.genre).filter((g): g is string => Boolean(g)));
+  return { years: [...years].sort((a, b) => b - a), genres: [...genres].sort() };
 }

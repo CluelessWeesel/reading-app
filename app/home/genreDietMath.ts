@@ -1,11 +1,11 @@
 import { daysBetweenInclusive } from "../shared/isoDate";
-import type { WidgetAccent } from "./widgets/WidgetCard";
+import { genreColor, OTHER_GENRE_COLOR } from "../shared/genreColors";
 
-export type GenreSlice = { genre: string; count: number; percent: number; accent: WidgetAccent | "other" };
+// color: a CSS colour -- each genre's fixed one (see shared/genreColors.ts).
+export type GenreSlice = { genre: string; count: number; percent: number; color: string };
 
 export type GenreDiet = { slices: GenreSlice[]; diagnosis: string };
 
-const SLICE_ACCENTS: WidgetAccent[] = ["blue", "purple", "green", "teal", "pink", "amber", "coral", "violet"];
 const MAX_SLICES = 8;
 
 // Top 8 genres by book count within the window, as proportions of the
@@ -25,16 +25,16 @@ export function computeGenreDiet(books: { genre: string | null; date_finished: s
   const top = sorted.slice(0, MAX_SLICES);
   const rest = sorted.slice(MAX_SLICES);
 
-  const slices: GenreSlice[] = top.map(([genre, count], i) => ({
+  const slices: GenreSlice[] = top.map(([genre, count]) => ({
     genre,
     count,
     percent: (count / total) * 100,
-    accent: SLICE_ACCENTS[i],
+    color: genreColor(genre),
   }));
 
   if (rest.length > 0) {
     const otherCount = rest.reduce((s, [, n]) => s + n, 0);
-    slices.push({ genre: "Other", count: otherCount, percent: (otherCount / total) * 100, accent: "other" });
+    slices.push({ genre: "Other", count: otherCount, percent: (otherCount / total) * 100, color: OTHER_GENRE_COLOR });
   }
 
   const [topGenre, topCount] = sorted[0];

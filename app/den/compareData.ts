@@ -2,7 +2,7 @@ import "server-only";
 import { pool } from "@/lib/db";
 import { canView, getVisibleOwners, type VisibleOwner } from "@/lib/sharing";
 import { getStatsData, type StatsData } from "@/app/stats/getStatsData";
-import { computeOverlap, tasteMatch, bookKey, type Overlap, type Shelf, type ShelfBook, type TbrBook } from "./overlapMath";
+import { computeOverlap, tasteMatch, bookKey, type Shelf, type ShelfBook, type TbrBook, type TasteMatch } from "./overlapMath";
 
 // The Den's Compare tab: you against anyone who shares their Stats. Stats
 // already exposes their finished books, so the overlap's "both read" parts
@@ -16,12 +16,13 @@ async function getShelfBooks(userIds: string[]): Promise<Map<string, ShelfBook[]
     title: string;
     author: string | null;
     cover_url: string | null;
+    genre: string | null;
     score: number | null;
     date_finished: string | null;
     dnf: boolean;
     reading: boolean;
   }>(
-    `select b.user_id, b.book_id, b.title, b.author, b.cover_url, b.score::float8 as score,
+    `select b.user_id, b.book_id, b.title, b.author, b.cover_url, b.genre, b.score::float8 as score,
             to_char(b.date_finished, 'YYYY-MM-DD') as date_finished,
             upper(coalesce(b.status, '')) = 'DNF' as dnf,
             exists (select 1 from current_books cb where cb.book_id = b.book_id and cb.user_id = b.user_id) as reading
@@ -37,6 +38,7 @@ async function getShelfBooks(userIds: string[]): Promise<Map<string, ShelfBook[]
       title: r.title,
       author: r.author,
       coverUrl: r.cover_url,
+      genre: r.genre,
       score: r.score,
       dateFinished: r.date_finished,
       dnf: r.dnf,
@@ -47,11 +49,11 @@ async function getShelfBooks(userIds: string[]): Promise<Map<string, ShelfBook[]
 }
 
 async function getTbr(userId: string): Promise<TbrBook[]> {
-  const { rows } = await pool.query<{ title: string; author: string | null; cover_url: string | null }>(
-    `select title, author, cover_url from tbr where user_id = $1`,
+  const { rows } = await pool.query<{ title: string; author: string | null; cover_url: string | null; genre: string | null }>(
+    `select title, author, cover_url, genre from tbr where user_id = $1`,
     [userId]
   );
-  return rows.map((r) => ({ title: r.title, author: r.author, coverUrl: r.cover_url }));
+  return rows.map((r) => ({ title: r.title, author: r.author, coverUrl: r.cover_url, genre: r.genre }));
 }
 
 // Their review text never leaves the server -- stats only check whether a
@@ -67,10 +69,15 @@ function forViewer(data: StatsData, tbrVisible: boolean): StatsData {
 
 export type CompareSide = { name: string; data: StatsData };
 
+// The shelves go to the page whole, so the shared shelf can re-run the
+// overlap as its filters change; match is the unfiltered taste match for
+// the hero.
 export type ComparePageData = {
   me: CompareSide;
   them: CompareSide & { handle: string };
-  overlap: Overlap;
+  mine: Shelf;
+  theirs: Shelf;
+  match: TasteMatch | null;
 };
 
 export async function getCompareData(
@@ -87,13 +94,22 @@ export async function getCompareData(
   ]);
   const theirTbr = theirTbrVisible ? await getTbr(other.userId) : null;
 
-  const mine: Shelf = { books: shelves.get(viewer.id)!, tbr: myTbr };
-  const theirs: Shelf = { books: shelves.get(other.userId)!, tbr: theirTbr };
+  const mine: Shelf = { books: shelves.get(viewer.id)!, tbr: myTbr, readingVisible: true };
+  // What they're reading and what they gave up on are Library things --
+  // without it, neither leaves the server.
+  const theirBooks = shelves.get(other.userId)!;
+  const theirs: Shelf = {
+    books: theirLibraryVisible ? theirBooks : theirBooks.filter((b) => !b.dnf).map((b) => ({ ...b, reading: false })),
+    tbr: theirTbr,
+    readingVisible: theirLibraryVisible,
+  };
 
   return {
     me: { name: viewer.displayName, data: myStats },
     them: { name: other.displayName, handle: other.handle, data: forViewer(theirStats, theirTbrVisible) },
-    overlap: computeOverlap(mine, theirs, { theirReadingVisible: theirLibraryVisible }),
+    mine,
+    theirs,
+    match: computeOverlap(mine, theirs).tasteMatch,
   };
 }
 

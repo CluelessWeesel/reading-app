@@ -1,13 +1,18 @@
+"use client";
+
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { CoverThumb } from "@/app/shared/CoverThumb";
 import { fraunces } from "@/app/shared/fonts";
+import { fieldClass, selectClass } from "@/app/shared/formControls";
+import { genreColor } from "@/app/shared/genreColors";
 import { StarRating } from "@/app/library/StarRating";
-import type { Overlap } from "../../overlapMath";
+import { computeOverlap, filterOptions, NO_FILTER, type Shelf, type ShelfFilter } from "../../overlapMath";
 import { RatedSideBySide } from "./RatedSideBySide";
 
-// Everything your two shelves have in common, all-time (not tied to the
-// head-to-head's year picker). Each block hides when it has nothing.
+// Everything your two shelves have in common, with its own filters (not
+// tied to the head-to-head's year picker) -- the overlap is recomputed from
+// both shelves as they change. Each block hides when it has nothing.
 
 function Block({ title, blurb, children }: { title: string; blurb?: string; children: ReactNode }) {
   return (
@@ -50,8 +55,95 @@ function Stat({ value, label }: { value: string; label: string }) {
   );
 }
 
-export function SharedShelf({ overlap, them, handle, theirTbrShared }: { overlap: Overlap; them: string; handle: string; theirTbrShared: boolean }) {
-  const o = overlap;
+function Filters({
+  filter,
+  onChange,
+  years,
+  genres,
+}: {
+  filter: ShelfFilter;
+  onChange: (f: ShelfFilter) => void;
+  years: number[];
+  genres: string[];
+}) {
+  const active = filter.year != null || filter.genre != null || filter.q.trim() !== "";
+  return (
+    <div className="surface-flat sticky top-2 z-10 mb-4 flex flex-wrap items-center gap-2 rounded-xl p-3 backdrop-blur">
+      <select
+        aria-label="Year"
+        className={`${selectClass()} w-auto`}
+        value={filter.year ?? ""}
+        onChange={(e) => onChange({ ...filter, year: e.target.value ? Number(e.target.value) : null })}
+      >
+        <option value="">All years</option>
+        {years.map((y) => (
+          <option key={y} value={y}>
+            {y}
+          </option>
+        ))}
+      </select>
+      <select
+        aria-label="Genre"
+        className={`${selectClass()} w-auto`}
+        value={filter.genre ?? ""}
+        onChange={(e) => onChange({ ...filter, genre: e.target.value || null })}
+      >
+        <option value="">All genres</option>
+        {genres.map((g) => (
+          <option key={g} value={g}>
+            {g}
+          </option>
+        ))}
+      </select>
+      {filter.genre && <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: genreColor(filter.genre) }} />}
+      <input
+        type="search"
+        placeholder="Search title or author"
+        className={`${fieldClass()} min-w-[10rem] flex-1`}
+        value={filter.q}
+        onChange={(e) => onChange({ ...filter, q: e.target.value })}
+      />
+      {active && (
+        <button type="button" onClick={() => onChange(NO_FILTER)} className="text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm">
+          Clear
+        </button>
+      )}
+    </div>
+  );
+}
+
+function GenreMix({ books }: { books: { genre: string | null }[] }) {
+  const counts = new Map<string, number>();
+  for (const b of books) if (b.genre) counts.set(b.genre, (counts.get(b.genre) ?? 0) + 1);
+  const total = [...counts.values()].reduce((s, n) => s + n, 0);
+  if (counts.size < 2) return null;
+  const slices = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  return (
+    <div className="mb-4">
+      <div className="flex h-3 overflow-hidden rounded-full">
+        {slices.map(([g, n]) => (
+          <div key={g} title={`${g}: ${n}`} style={{ width: `${(n / total) * 100}%`, backgroundColor: genreColor(g) }} />
+        ))}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+        {slices.map(([g, n]) => (
+          <span key={g} className="flex items-center gap-1.5 text-[11px] text-ink-warm-faint">
+            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: genreColor(g) }} />
+            {g} <span className="tabular-nums">{n}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function SharedShelf({ mine, theirs, them, handle }: { mine: Shelf; theirs: Shelf; them: string; handle: string }) {
+  const [filter, setFilter] = useState<ShelfFilter>(NO_FILTER);
+  const options = useMemo(() => filterOptions(mine, theirs), [mine, theirs]);
+  const o = useMemo(() => computeOverlap(mine, theirs, filter), [mine, theirs, filter]);
+  const theirTbrShared = theirs.tbr != null;
+  const nothing =
+    o.bothRead.length + o.sharedAuthors.length + o.theirReadOnMyTbr.length + (o.myReadOnTheirTbr?.length ?? 0) + (o.bothTbr?.length ?? 0) + o.steal.length + o.bothDnf.length === 0;
   const fights = o.bothRead.filter((b) => b.myScore != null && b.theirScore != null && Math.abs(b.myScore - b.theirScore) >= 1.5).length;
 
   return (
@@ -61,6 +153,8 @@ export function SharedShelf({ overlap, them, handle, theirTbrShared }: { overlap
         <div className="h-px flex-1 bg-gold-ink/25" />
       </div>
 
+      <Filters filter={filter} onChange={setFilter} years={options.years} genres={options.genres} />
+
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat value={String(o.bothRead.length)} label="Read by both" />
         <Stat value={o.tasteMatch ? `${o.tasteMatch.percent}%` : "--"} label="Taste match" />
@@ -69,6 +163,9 @@ export function SharedShelf({ overlap, them, handle, theirTbrShared }: { overlap
       </div>
 
       <div className="space-y-4">
+        {nothing && (filter.year != null || filter.genre != null || filter.q.trim() !== "") && (
+          <p className="rounded-xl border border-gold bg-surface-1 p-6 text-center text-sm text-ink-warm-faint">Nothing in common with these filters.</p>
+        )}
         {o.readingTogether && o.readingTogether.length > 0 && (
           <Block title="Reading it together right now" blurb={`You and ${them} both have these on the go.`}>
             <CoverRow books={o.readingTogether} />
@@ -77,6 +174,7 @@ export function SharedShelf({ overlap, them, handle, theirTbrShared }: { overlap
 
         {o.bothRead.length > 0 ? (
           <Block title="Rated side by side" blurb={`${o.bothRead.length} book${o.bothRead.length === 1 ? "" : "s"} you've both finished. Gap is your score minus theirs.`}>
+            <GenreMix books={o.bothRead} />
             <RatedSideBySide books={o.bothRead} them={them} />
           </Block>
         ) : (

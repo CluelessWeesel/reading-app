@@ -37,7 +37,7 @@ export default async function DenCompareIndexPage() {
             </div>
             <div>
               <p className={`${fraunces.className} text-xl font-semibold text-ink-warm`}>{p.theirBooks}</p>
-              <p className="text-[11px] text-ink-warm-faint">books on their shelf</p>
+              <p className="text-[11px] text-ink-warm-faint">books read</p>
             </div>
           </div>
           <p className="mt-3 text-xs text-ink-warm-muted group-hover:text-ink-warm">Go head to head →</p>
