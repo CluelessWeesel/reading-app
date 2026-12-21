@@ -21,6 +21,7 @@ const GENRE_COLORS: Record<string, string> = {
   "True Crime": "#5457c8",
   "Historical Fiction": "#c4a35a",
   Western: "#b5651d",
+  Romance: "#e2445c",
 };
 
 export const OTHER_GENRE_COLOR = "var(--ink-warm-faint)";
