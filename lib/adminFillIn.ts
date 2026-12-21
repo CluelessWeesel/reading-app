@@ -1,6 +1,7 @@
 import "server-only";
 import { pool } from "@/lib/db";
 import { setMasterCover } from "@/lib/masterCovers";
+import type { SubgenreUse } from "@/app/shared/SubgenreInput";
 
 // Admin "Fill in books" (/admin/covers): a temporary helper for filling in
 // imported readers' missing details on their behalf -- the cover and genre
@@ -32,7 +33,7 @@ export type FillInGroup = {
   missing: { cover: boolean; genre: boolean; subgenre: boolean; pages: boolean; format: boolean; dates: boolean };
 };
 
-export type FillInOptions = { genres: string[]; subgenres: string[]; formatRaws: string[]; series: string[] };
+export type FillInOptions = { genres: string[]; subgenres: SubgenreUse[]; formatRaws: string[]; series: string[] };
 
 type CopyRow = {
   kind: "book" | "tbr";
@@ -117,15 +118,18 @@ export async function getFillInGroups(): Promise<FillInGroup[]> {
 export async function getFillInOptions(): Promise<FillInOptions> {
   const [genres, subgenres, raws, series] = await Promise.all([
     pool.query<{ v: string }>(`select genre as v from genres order by genre`),
-    pool.query<{ v: string }>(
-      `select distinct subgenre as v from (select subgenre from books union select subgenre from tbr) s where nullif(trim(subgenre), '') is not null order by 1`
+    pool.query<SubgenreUse>(
+      `select genre, subgenre, count(*)::int as n
+       from (select genre, trim(subgenre) as subgenre from books union all select genre, trim(subgenre) from tbr) s
+       where subgenre <> ''
+       group by genre, subgenre`
     ),
     pool.query<{ v: string }>(`select distinct format_raw as v from books where nullif(trim(format_raw), '') is not null order by 1`),
     pool.query<{ v: string }>(`select distinct series as v from books where nullif(trim(series), '') is not null order by 1`),
   ]);
   return {
     genres: genres.rows.map((r) => r.v),
-    subgenres: subgenres.rows.map((r) => r.v),
+    subgenres: subgenres.rows,
     formatRaws: raws.rows.map((r) => r.v),
     series: series.rows.map((r) => r.v),
   };

@@ -6,6 +6,7 @@ import { CoverThumb } from "../../shared/CoverThumb";
 import { fraunces } from "../../shared/fonts";
 import { fieldClass, modalLabelClass, selectClass } from "../../shared/formControls";
 import type { FillInCopy, FillInGroup, FillInOptions } from "@/lib/adminFillIn";
+import { SubgenreInput } from "../../shared/SubgenreInput";
 
 const PAGE = 60;
 
@@ -184,7 +185,7 @@ function FillInModal({
           </label>
           <label className={modalLabelClass()}>
             Subgenre
-            <input className={fieldClass()} list="fill-in-subgenres" value={subgenre} onChange={(e) => setSubgenre(e.target.value)} />
+            <SubgenreInput value={subgenre} onChange={setSubgenre} genre={genre || null} uses={options.subgenres} />
           </label>
           <label className={modalLabelClass()}>
             Series
@@ -283,11 +284,6 @@ export function FillInBooks({ groups, options, onSaved }: { groups: FillInGroup[
 
   return (
     <>
-      <datalist id="fill-in-subgenres">
-        {options.subgenres.map((s) => (
-          <option key={s} value={s} />
-        ))}
-      </datalist>
       <datalist id="fill-in-series">
         {options.series.map((s) => (
           <option key={s} value={s} />
