@@ -50,10 +50,13 @@ export async function getMissingCovers(): Promise<{ groups: MissingCoverGroup[];
        )
        select m.k as key, min(m.title) as title, min(m.author) as author,
               count(*)::int as copies, array_agg(distinct p.display_name) as readers,
-              (select cover_url from best where best.k = m.k) as suggestion
+              best.cover_url as suggestion
        from missing m
        join profiles p on p.user_id = m.user_id
-       group by m.k
+       -- A join, not a per-row subquery: the CTE would be re-scanned for
+       -- every group (25s with ~700 missing).
+       left join best on best.k = m.k
+       group by m.k, best.cover_url
        order by count(*) desc, min(m.title)`
     ),
     pool.query<{ n: number }>(

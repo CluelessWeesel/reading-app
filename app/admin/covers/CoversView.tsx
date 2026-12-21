@@ -7,7 +7,8 @@ import { CoverThumb } from "../../shared/CoverThumb";
 import { fraunces } from "../../shared/fonts";
 import { fieldClass, modalLabelClass } from "../../shared/formControls";
 import type { MasterCoverRow, MissingCoverGroup } from "@/lib/masterCovers";
-import { MissingCovers } from "./MissingCovers";
+import type { FillInGroup, FillInOptions } from "@/lib/adminFillIn";
+import { FillInBooks } from "./FillInBooks";
 
 const MASTERS_SHOWN = 30;
 
@@ -56,10 +57,14 @@ export function CoversView({
   missing,
   withoutAuthor,
   masters,
+  fillIn,
+  options,
 }: {
   missing: MissingCoverGroup[];
   withoutAuthor: number;
   masters: MasterCoverRow[];
+  fillIn: FillInGroup[];
+  options: FillInOptions;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -131,11 +136,12 @@ export function CoversView({
       <section className="surface-flat mb-8 rounded-xl p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className={`${fraunces.className} text-xl font-semibold text-ink-warm`}>Missing covers</h2>
+            <h2 className={`${fraunces.className} text-xl font-semibold text-ink-warm`}>Fill in books</h2>
             <p className="text-xs text-ink-warm-faint">
               {missing.length === 0
                 ? "Every book with an author has a cover."
-                : `${missing.length} book${missing.length === 1 ? "" : "s"} (${copies} cop${copies === 1 ? "y" : "ies"} across accounts) with no cover. Click one to add it.`}
+                : `${missing.length} book${missing.length === 1 ? "" : "s"} (${copies} cop${copies === 1 ? "y" : "ies"} across accounts) with no cover.`}
+              {" "}Click a book to fill in its cover and genre for everyone, and each reader&apos;s dates and format.
               {withoutAuthor > 0 && ` ${withoutAuthor} more have no author, so can't be matched.`}
             </p>
           </div>
@@ -154,7 +160,7 @@ export function CoversView({
           )}
         </div>
 
-        <MissingCovers missing={missing} busy={busy} onSet={setMaster} />
+        <FillInBooks groups={fillIn} options={options} onSaved={() => router.refresh()} />
       </section>
 
       {/* ---------- Add ---------- */}
