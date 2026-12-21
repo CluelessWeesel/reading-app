@@ -71,7 +71,8 @@ export function OdometerBand({
       <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-around gap-8">
         <OdometerStat label="Books read" value={totalBooks} />
         <OdometerStat label="Pages turned" value={totalPages} />
-        <OdometerStat label="Words read" value={totalWords} />
+        {/* No word counts yet (a fresh import) -- leave it out rather than show 0. */}
+        {totalWords > 0 && <OdometerStat label="Words read" value={totalWords} />}
       </div>
     </div>
   );

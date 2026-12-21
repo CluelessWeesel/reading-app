@@ -553,6 +553,17 @@ export default async function HomePage() {
   // a random pick built fresh every render, so "new pick each visit" falls
   // out naturally from this being a Server Component render.
   const totalBooksAllTime = books.filter(isFinished).length;
+  // The odometer's pages come from daily logs, which only exist from when a
+  // reader started logging -- books read before that (or imported with no
+  // logs at all, see scripts/import-goodreads.ts) add their page counts on
+  // top, so the band isn't stuck at zero. Words follow the same split, using
+  // the book's own word count where it has one.
+  const firstLogged = dailyRows.find((r) => r.pages > 0)?.date ?? null;
+  const unloggedBooks = books.filter((b) => isFinished(b) && (firstLogged == null || b.date_finished == null || b.date_finished < firstLogged));
+  const loggedWordsPerPage = lifetimeData.totalPages > 0 ? lifetimeData.totalWordsEstimate / lifetimeData.totalPages : 0;
+  const odometerPages = lifetimeData.totalPages + unloggedBooks.reduce((sum, b) => sum + (b.page_count ?? 0), 0);
+  const odometerWords =
+    lifetimeData.totalWordsEstimate + unloggedBooks.reduce((sum, b) => sum + (b.word_count ?? (b.page_count ?? 0) * loggedWordsPerPage), 0);
   const milestoneChip = computeMilestoneChip(totalBooksAllTime);
   const ghostChip = computeGhostChip(oldestUnowned, today);
   const dustChip = computeDustAwardChip(oldestOwned, today);
@@ -693,8 +704,8 @@ export default async function HomePage() {
 
         <OdometerBand
           totalBooks={totalBooksAllTime}
-          totalPages={Math.round(lifetimeData.totalPages)}
-          totalWords={Math.round(lifetimeData.totalWordsEstimate)}
+          totalPages={Math.round(odometerPages)}
+          totalWords={Math.round(odometerWords)}
         />
 
         <FactChipsRow chips={[milestoneChip, ghostChip, dustChip, statOfTheDay]} droughts={authorDroughts} />

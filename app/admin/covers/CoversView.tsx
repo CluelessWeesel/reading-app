@@ -7,8 +7,8 @@ import { CoverThumb } from "../../shared/CoverThumb";
 import { fraunces } from "../../shared/fonts";
 import { fieldClass, modalLabelClass } from "../../shared/formControls";
 import type { MasterCoverRow, MissingCoverGroup } from "@/lib/masterCovers";
+import { MissingCovers } from "./MissingCovers";
 
-const MISSING_SHOWN = 40;
 const MASTERS_SHOWN = 30;
 
 const buttonClass =
@@ -65,7 +65,6 @@ export function CoversView({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [showAllMissing, setShowAllMissing] = useState(false);
   const [query, setQuery] = useState("");
   const [editingKey, setEditingKey] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState("");
@@ -102,7 +101,6 @@ export function CoversView({
 
   const fillable = missing.filter((g) => g.suggestion);
   const copies = missing.reduce((s, g) => s + g.copies, 0);
-  const shownMissing = showAllMissing ? missing : missing.slice(0, MISSING_SHOWN);
 
   const q = query.trim().toLowerCase();
   const matchingMasters = useMemo(
@@ -137,7 +135,7 @@ export function CoversView({
             <p className="text-xs text-ink-warm-faint">
               {missing.length === 0
                 ? "Every book with an author has a cover."
-                : `${missing.length} book${missing.length === 1 ? "" : "s"} (${copies} cop${copies === 1 ? "y" : "ies"} across accounts) with no cover.`}
+                : `${missing.length} book${missing.length === 1 ? "" : "s"} (${copies} cop${copies === 1 ? "y" : "ies"} across accounts) with no cover. Click one to add it.`}
               {withoutAuthor > 0 && ` ${withoutAuthor} more have no author, so can't be matched.`}
             </p>
           </div>
@@ -156,33 +154,7 @@ export function CoversView({
           )}
         </div>
 
-        <ul className="divide-y divide-gold">
-          {shownMissing.map((g) => (
-            <li key={g.key} className="py-3">
-              <div className="mb-2 flex items-baseline justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-ink-warm">{g.title}</p>
-                  <p className="truncate text-xs text-ink-warm-faint">
-                    {g.author} · missing for {g.readers.join(", ")}
-                    {g.copies > g.readers.length && ` (${g.copies} copies)`}
-                  </p>
-                </div>
-                {g.suggestion && (
-                  <button type="button" disabled={busy} onClick={() => setMaster(g.title, g.author, g.suggestion!)} className={`${buttonClass} flex items-center gap-2`}>
-                    <CoverThumb title={g.title} coverUrl={g.suggestion} className="aspect-[2/3] w-5" />
-                    Use this one
-                  </button>
-                )}
-              </div>
-              <CoverInput title={g.title} busy={busy} onSave={(url) => setMaster(g.title, g.author, url)} />
-            </li>
-          ))}
-        </ul>
-        {missing.length > MISSING_SHOWN && (
-          <button type="button" onClick={() => setShowAllMissing(!showAllMissing)} className="mt-2 text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm">
-            {showAllMissing ? "Show fewer" : `Show all ${missing.length}`}
-          </button>
-        )}
+        <MissingCovers missing={missing} busy={busy} onSet={setMaster} />
       </section>
 
       {/* ---------- Add ---------- */}
