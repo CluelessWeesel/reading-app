@@ -21,6 +21,11 @@ export async function POST(request: NextRequest) {
   const pages = body?.page_count == null || body.page_count === "" ? null : Number(body.page_count);
   if (pages != null && !(Number.isInteger(pages) && pages > 0)) return NextResponse.json({ error: "Pages must be a whole number." }, { status: 400 });
 
+  const seriesNumber = body?.series_number == null || body.series_number === "" ? null : Number(body.series_number);
+  if (seriesNumber != null && !(Number.isFinite(seriesNumber) && seriesNumber >= 0)) {
+    return NextResponse.json({ error: "Series number must be a number." }, { status: 400 });
+  }
+
   const copies = Array.isArray(body?.copies) ? body.copies : [];
   const save: FillInSave = {
     title,
@@ -28,6 +33,8 @@ export async function POST(request: NextRequest) {
     coverUrl,
     genre: text(body?.genre),
     subgenre: text(body?.subgenre),
+    series: text(body?.series),
+    seriesNumber,
     pageCount: pages,
     copies: copies
       .filter((c): c is Record<string, unknown> => !!c && typeof c === "object" && Number.isInteger(c.id))

@@ -96,6 +96,8 @@ function FillInModal({
   const [genre, setGenre] = useState(book.genre ?? "");
   const [subgenre, setSubgenre] = useState(book.subgenre ?? "");
   const [pages, setPages] = useState(book.pageCount ? String(book.pageCount) : "");
+  const [series, setSeries] = useState(book.series ?? "");
+  const [seriesNumber, setSeriesNumber] = useState(book.seriesNumber != null ? String(book.seriesNumber) : "");
   const [copies, setCopies] = useState<Record<number, CopyForm>>(() =>
     Object.fromEntries(
       book.copies
@@ -130,6 +132,8 @@ function FillInModal({
         // dates never rewrites the genre on everyone's copy.
         genre: genre !== (book.genre ?? "") ? genre : null,
         subgenre: subgenre.trim() !== (book.subgenre ?? "") ? subgenre.trim() : null,
+        series: series.trim() !== (book.series ?? "") ? series.trim() : null,
+        series_number: seriesNumber !== (book.seriesNumber != null ? String(book.seriesNumber) : "") ? seriesNumber || null : null,
         page_count: book.pageCount ? null : pages || null,
         copies: Object.entries(copies).map(([id, f]) => ({
           id: Number(id),
@@ -181,6 +185,14 @@ function FillInModal({
           <label className={modalLabelClass()}>
             Subgenre
             <input className={fieldClass()} list="fill-in-subgenres" value={subgenre} onChange={(e) => setSubgenre(e.target.value)} />
+          </label>
+          <label className={modalLabelClass()}>
+            Series
+            <input className={fieldClass()} list="fill-in-series" value={series} onChange={(e) => setSeries(e.target.value)} />
+          </label>
+          <label className={modalLabelClass()}>
+            Number in series
+            <input type="number" min={0} step="any" className={fieldClass()} value={seriesNumber} onChange={(e) => setSeriesNumber(e.target.value)} />
           </label>
           {!book.pageCount && (
             <label className={modalLabelClass()}>
@@ -273,6 +285,11 @@ export function FillInBooks({ groups, options, onSaved }: { groups: FillInGroup[
     <>
       <datalist id="fill-in-subgenres">
         {options.subgenres.map((s) => (
+          <option key={s} value={s} />
+        ))}
+      </datalist>
+      <datalist id="fill-in-series">
+        {options.series.map((s) => (
           <option key={s} value={s} />
         ))}
       </datalist>
