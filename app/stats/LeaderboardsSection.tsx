@@ -4,6 +4,7 @@ import { OwnerLink } from "../shared/ReadOnlyContext";
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { FORMAT_LABELS } from "../shared/formatLabels";
+import { isFinished } from "../shared/isFinished";
 import { fraunces } from "../shared/fonts";
 import { LeaderboardCreator } from "./LeaderboardCreator";
 import { AuthorName, RankedList, pillClass } from "./LeaderboardShared";
@@ -202,7 +203,7 @@ export function LeaderboardsSection({
   // year_read (or none at all) with no date_finished, score, or status, and
   // aren't done yet.
   const scopedBooks = useMemo(
-    () => books.filter((b) => b.date_finished != null && (scope.kind === "all" || b.year_read === scope.year)),
+    () => books.filter((b) => isFinished(b) && (scope.kind === "all" || b.year_read === scope.year)),
     [books, scope]
   );
   const authorIdMap = useMemo(() => buildAuthorIdMap(books), [books]);

@@ -40,7 +40,7 @@ async function getBooks(userId: string): Promise<Omit<BookSummary, "percentile" 
             word_count::float8 as word_count, score::float8 as score,
             avg_pages_per_day::float8 as avg_pages_per_day,
             to_char(date_started, 'YYYY-MM-DD') as date_started,
-            to_char(date_finished, 'YYYY-MM-DD') as date_finished
+            to_char(date_finished, 'YYYY-MM-DD') as date_finished, status
      from books
      where user_id = $1`,
     [userId]

@@ -61,7 +61,7 @@ async function getUnfilledQueue(userId: string): Promise<QueueBook[]> {
   const { rows } = await pool.query<QueueBook>(
     `select b.book_id, b.title, b.author, b.cover_url, b.score::float8 as score
      from books b
-     where b.user_id = $1 and b.date_finished is not null
+     where b.user_id = $1 and (b.date_finished is not null or b.status = 'read')
        and not exists (select 1 from book_tiers bt where bt.book_id = b.book_id)
      order by b.score desc nulls last, random()`,
     [userId]

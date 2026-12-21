@@ -37,7 +37,7 @@ async function getNarratorBooks(userId: string, narratorId: number): Promise<Aut
             to_char(b.date_finished, 'YYYY-MM-DD') as date_finished
      from books b
      join book_narrators bn on bn.book_id = b.book_id
-     where b.user_id = $2 and bn.narrator_id = $1 and b.date_finished is not null
+     where b.user_id = $2 and bn.narrator_id = $1 and (b.date_finished is not null or b.status = 'read')
      order by b.date_finished asc`,
     [narratorId, userId]
   );
@@ -91,7 +91,7 @@ async function getRankByPages(userId: string, narratorId: number, totalPages: nu
     `select n.id::int as id, coalesce(sum(b.page_count), 0)::int as total_pages
      from narrators n
      join book_narrators bn on bn.narrator_id = n.id and bn.user_id = $1
-     left join books b on b.book_id = bn.book_id and b.date_finished is not null
+     left join books b on b.book_id = bn.book_id and (b.date_finished is not null or b.status = 'read')
      group by n.id`,
     [userId]
   );
@@ -102,7 +102,7 @@ async function getRankByPages(userId: string, narratorId: number, totalPages: nu
 
 async function getGrandTotalPages(userId: string): Promise<number> {
   const { rows } = await pool.query<{ total: number }>(
-    `select coalesce(sum(page_count), 0)::int as total from books where user_id = $1 and date_finished is not null`,
+    `select coalesce(sum(page_count), 0)::int as total from books where user_id = $1 and (date_finished is not null or status = 'read')`,
     [userId]
   );
   return rows[0].total;

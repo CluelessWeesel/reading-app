@@ -20,6 +20,7 @@
     "backfill:recaps": "tsx scripts/backfill-recaps.ts",
     "backfill:wrapped": "tsx scripts/backfill-wrapped.ts",
     "backfill:shared-covers": "tsx scripts/backfill-shared-covers.ts",
+    "import:goodreads": "tsx scripts/import-goodreads.ts",
     "seed:gateway-tree-placement": "tsx scripts/seed-gateway-tree-placement.ts"
   },
   "dependencies": {

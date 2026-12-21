@@ -80,7 +80,7 @@ export async function computeDerivedStats(
   if (book.author && book.date_finished) {
     const { rows } = await pool.query<{ book_id: number; rnk: string; total: number }>(
       `select book_id, row_number() over (order by date_finished asc, book_id asc) as rnk, count(*) over ()::int as total
-       from books where user_id = $2 and author = $1 and date_finished is not null`,
+       from books where user_id = $2 and author = $1 and (date_finished is not null or status = 'read')`,
       [book.author, userId]
     );
     const mine = rows.find((r) => r.book_id === book.book_id);

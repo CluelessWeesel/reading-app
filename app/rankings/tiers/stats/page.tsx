@@ -54,7 +54,7 @@ async function getAllTierMoves(userId: string): Promise<TierMoveFull[]> {
 
 async function getTotalFinished(userId: string): Promise<number> {
   const { rows } = await pool.query<{ n: number }>(
-    `select count(*)::int as n from books where user_id = $1 and date_finished is not null`,
+    `select count(*)::int as n from books where user_id = $1 and (date_finished is not null or status = 'read')`,
     [userId]
   );
   return rows[0].n;

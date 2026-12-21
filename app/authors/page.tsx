@@ -18,7 +18,7 @@ async function getAuthors(userId: string): Promise<AuthorSummary[]> {
             coalesce(array_agg(distinct b.genre) filter (where b.genre is not null), '{}') as "genres",
             exists (select 1 from tbr t where t.author_id = a.id and t.user_id = $1) as "hasQueued"
      from authors a
-     left join books b on b.author_id = a.id and b.user_id = $1 and b.date_finished is not null
+     left join books b on b.author_id = a.id and b.user_id = $1 and (b.date_finished is not null or b.status = 'read')
      group by a.id, a.name, a.photo_url
      having count(b.book_id) > 0
      order by a.name asc`,

@@ -24,6 +24,8 @@ export type BookSummary = {
   format_raw: string | null;
   date_started: string | null;
   date_finished: string | null;
+  // 'read' with no date_finished = read, date unknown (see isFinished).
+  status: string | null;
   avg_pages_per_day: number | null;
   ratingsCount: number;
   promptAnswersCount: number;

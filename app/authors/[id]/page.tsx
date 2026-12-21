@@ -32,7 +32,7 @@ async function getAuthorBooks(userId: string, authorId: number): Promise<AuthorB
             to_char(date_started, 'YYYY-MM-DD') as date_started,
             to_char(date_finished, 'YYYY-MM-DD') as date_finished
      from books
-     where user_id = $2 and author_id = $1 and date_finished is not null
+     where user_id = $2 and author_id = $1 and (date_finished is not null or status = 'read')
      order by date_finished asc`,
     [authorId, userId]
   );
@@ -95,7 +95,7 @@ async function getRankByPages(userId: string, authorId: number, totalPages: numb
   const { rows } = await pool.query<{ id: number; total_pages: number }>(
     `select a.id::int as id, coalesce(sum(b.page_count), 0)::int as total_pages
      from authors a
-     join books b on b.author_id = a.id and b.user_id = $1 and b.date_finished is not null
+     join books b on b.author_id = a.id and b.user_id = $1 and (b.date_finished is not null or b.status = 'read')
      group by a.id
      having count(b.book_id) > 0`,
     [userId]
@@ -118,7 +118,7 @@ async function getRankByScore(userId: string, authorId: number, avgScore: number
     pool.query<{ id: number; avg_score: number }>(
       `select a.id::int as id, avg(b.score)::float8 as avg_score
        from authors a
-       join books b on b.author_id = a.id and b.user_id = $1 and b.date_finished is not null
+       join books b on b.author_id = a.id and b.user_id = $1 and (b.date_finished is not null or b.status = 'read')
        group by a.id
        having avg(b.score) is not null`,
       [userId]
@@ -158,7 +158,7 @@ async function getRankByScore(userId: string, authorId: number, avgScore: number
 
 async function getGrandTotalPages(userId: string): Promise<number> {
   const { rows } = await pool.query<{ total: number }>(
-    `select coalesce(sum(page_count), 0)::int as total from books where user_id = $1 and date_finished is not null`,
+    `select coalesce(sum(page_count), 0)::int as total from books where user_id = $1 and (date_finished is not null or status = 'read')`,
     [userId]
   );
   return rows[0].total;

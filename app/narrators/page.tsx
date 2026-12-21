@@ -21,7 +21,7 @@ async function getNarrators(userId: string): Promise<NarratorSummary[]> {
             coalesce(array_agg(distinct b.genre) filter (where b.genre is not null), '{}') as "genres"
      from narrators n
      join book_narrators bn on bn.narrator_id = n.id and bn.user_id = $1
-     left join books b on b.book_id = bn.book_id and b.date_finished is not null
+     left join books b on b.book_id = bn.book_id and (b.date_finished is not null or b.status = 'read')
      group by n.id, n.name, n.photo_url
      order by n.name asc`,
     [userId]

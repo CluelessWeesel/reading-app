@@ -54,7 +54,7 @@ export async function getRecipients(viewerId: string, bookId: number): Promise<R
       `select p.user_id, p.handle, p.display_name,
               exists (select 1 from recommendations r where r.from_user = $1 and r.to_user = p.user_id and r.book_key = $2) as already_sent,
               exists (select 1 from tbr t where t.user_id = p.user_id and book_key(t.title, t.author) = $2) as on_tbr,
-              exists (select 1 from books b where b.user_id = p.user_id and b.date_finished is not null
+              exists (select 1 from books b where b.user_id = p.user_id and (b.date_finished is not null or b.status = 'read')
                         and upper(coalesce(b.status, '')) <> 'DNF' and book_key(b.title, b.author) = $2) as read
        from profiles p
        where p.user_id <> $1 and ${LISTED}
@@ -109,7 +109,7 @@ export async function getReceived(userId: string): Promise<ReceivedRec[]> {
             r.genre, r.page_count as "pageCount", r.score::float8 as score, r.note, r.status,
             to_char(r.created_at, 'YYYY-MM-DD') as "sentOn",
             exists (select 1 from tbr t where t.user_id = r.to_user and book_key(t.title, t.author) = r.book_key) as "onMyTbr",
-            exists (select 1 from books b where b.user_id = r.to_user and b.date_finished is not null
+            exists (select 1 from books b where b.user_id = r.to_user and (b.date_finished is not null or b.status = 'read')
                       and upper(coalesce(b.status, '')) <> 'DNF' and book_key(b.title, b.author) = r.book_key) as "alreadyRead"
      from recommendations r
      join profiles p on p.user_id = r.from_user
@@ -169,7 +169,7 @@ export async function acceptRecommendation(userId: string, id: number): Promise<
     let outcome: "added" | "already-on-tbr" | "already-read";
     const { rowCount: onTbr } = await client.query(`select 1 from tbr where user_id = $1 and book_key(title, author) = $2`, [userId, rec.book_key]);
     const { rowCount: read } = await client.query(
-      `select 1 from books where user_id = $1 and date_finished is not null and upper(coalesce(status, '')) <> 'DNF' and book_key(title, author) = $2`,
+      `select 1 from books where user_id = $1 and (date_finished is not null or status = 'read') and upper(coalesce(status, '')) <> 'DNF' and book_key(title, author) = $2`,
       [userId, rec.book_key]
     );
     if (onTbr) outcome = "already-on-tbr";

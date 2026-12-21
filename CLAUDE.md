@@ -59,6 +59,7 @@ Always finish a piece of work with `npx tsc --noEmit` and `npx eslint <touched p
 - A Client Component's static function properties (e.g. `Widget.size = "x"`) do NOT survive being read from a Server Component — keep the widget itself a Server Component and push interactivity into a nested `"use client"` leaf.
 - Drag-and-drop is hand-rolled Pointer Events (mouse + touch unified), not a library — track drag state in refs (not just React state) since pointermove/pointerup handlers are attached once per gesture and would otherwise close over stale values.
 - `app_settings` is a flat key/value table (`app/api/app-settings/route.ts`) — reach for it before adding a new settings table.
+- A read book normally has a `date_finished`; an imported "read, date unknown" one has `status = 'read'` and no date (`scripts/import-goodreads.ts`). It counts in all-time totals but towards no year -- use `isFinished()` (`app/shared/isFinished.ts`) / `(date_finished is not null or status = 'read')` for "has this been read", not `date_finished` alone.
 - A day without a `daily_reading` row is absent, not zero-logged — don't treat missing days as zero when computing rates/averages, and don't count "today" in a per-day average/projection until it actually has a row (reading gets logged at day's end, not throughout it).
 - Root-cause fixes over one-off patches: when a bug is systemic (e.g. a field only ever set by a batch script, never by the live write path), fix the write path, don't just backfill the one instance.
 

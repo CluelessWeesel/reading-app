@@ -5,6 +5,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { getNames } from "@/lib/names";
 import { addIsoDays, daysBetweenInclusive, todayLocalIso } from "./shared/isoDate";
 import { estimateFinishDate, percentComplete } from "./home/homeMath";
+import { isFinished } from "./shared/isFinished";
 import { HomeHeader } from "./home/HomeHeader";
 import { TwinAltars } from "./home/TwinAltars";
 import { Section } from "./home/widgets/Section";
@@ -109,7 +110,7 @@ async function getBooks(userId: string): Promise<Omit<BookSummary, "percentile" 
             word_count::float8 as word_count, score::float8 as score,
             avg_pages_per_day::float8 as avg_pages_per_day,
             to_char(date_started, 'YYYY-MM-DD') as date_started,
-            to_char(date_finished, 'YYYY-MM-DD') as date_finished
+            to_char(date_finished, 'YYYY-MM-DD') as date_finished, status
      from books
      where user_id = $1`,
     [userId]
@@ -214,7 +215,7 @@ async function getInYourEarsWords(userId: string, currentYear: number): Promise<
          coalesce(sum(word_count) filter (where date_finished >= $1), 0)::float8 as this_year,
          coalesce(sum(word_count), 0)::float8 as all_time
        from books
-       where user_id = $2 and format_type = 'audio' and date_finished is not null`,
+       where user_id = $2 and format_type = 'audio' and (date_finished is not null or status = 'read')`,
       [`${currentYear}-01-01`, userId]
     ),
     pool.query<{ narrator_id: number; name: string; words: number }>(
@@ -551,7 +552,7 @@ export default async function HomePage() {
   // Fact chips -- Stat of the Day and the author droughts both re-roll from
   // a random pick built fresh every render, so "new pick each visit" falls
   // out naturally from this being a Server Component render.
-  const totalBooksAllTime = books.filter((b) => b.date_finished != null).length;
+  const totalBooksAllTime = books.filter(isFinished).length;
   const milestoneChip = computeMilestoneChip(totalBooksAllTime);
   const ghostChip = computeGhostChip(oldestUnowned, today);
   const dustChip = computeDustAwardChip(oldestOwned, today);

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { daysBetweenInclusive } from "../shared/isoDate";
+import { isFinished } from "../shared/isFinished";
 import { DistributionCard } from "./DistributionCard";
 import type { Marker } from "./DistributionCard";
 import { pillClass } from "./DistributionShared";
@@ -304,7 +305,7 @@ export function DistributionsSection({
   const scopedBooks = useMemo(
     () =>
       books
-        .filter((b) => b.date_finished != null && (scope.kind === "all" || b.year_read === scope.year))
+        .filter((b) => isFinished(b) && (scope.kind === "all" || b.year_read === scope.year))
         .filter((b) => !indieOnly || b.indie === true),
     [books, scope, indieOnly]
   );
