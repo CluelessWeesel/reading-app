@@ -28,7 +28,9 @@
 // Series come out of the Goodreads title ("Title (Series, #3)"). Genre is
 // left blank; covers come from master/shared covers where one exists (the
 // rest show up on /admin/covers). Formats are a best guess from the
-// edition's binding.
+// edition's binding. Goodreads has no word counts, so each book gets an
+// estimate: its pages times a random 300-330 words a page (varied per book
+// so totals don't look machine-made).
 //
 // Refuses to touch an account that already has books or TBR entries --
 // this is for a first import, not a sync.
@@ -132,6 +134,8 @@ function format(binding: string): { formatType: string | null; formatRaw: string
   if (b.includes("hardcover") || b.includes("paperback") || b.includes("board book")) return { formatType: "physical", formatRaw: "Book" };
   return { formatType: null, formatRaw: null };
 }
+
+const estimatedWords = (pages: number | null) => (pages ? pages * (300 + Math.floor(Math.random() * 31)) : null);
 
 const pairKey = (title: string, author: string | null) => `${title.toLowerCase()}|${(author ?? "").toLowerCase()}`;
 
@@ -322,8 +326,8 @@ async function main() {
       const authorId = await resolveAuthorId(client, b.author);
       const { rows: ins } = await client.query<{ book_id: number }>(
         `insert into books (user_id, title, author, author_id, series, series_number, year_released, page_count, isbn, score,
-                            format_type, format_raw, date_started, date_finished, year_read, status, review, reread, cover_url)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+                            format_type, format_raw, date_started, date_finished, year_read, status, review, reread, cover_url, word_count)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
          returning book_id`,
         [
           userId,
@@ -345,6 +349,7 @@ async function main() {
           b.review,
           b.reread,
           coverFor.get(pairKey(b.title, b.author)) ?? null,
+          estimatedWords(b.pageCount),
         ]
       );
       if (b.reading) {
@@ -355,9 +360,9 @@ async function main() {
     for (const t of tbr) {
       const authorId = await resolveAuthorId(client, t.author);
       await client.query(
-        `insert into tbr (user_id, title, author, author_id, page_count, owned, owned_or_format, cover_url, created_at, owned_added_at, unowned_added_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9::date, case when $6 then $9::date end, case when not $6 then $9::date end)`,
-        [userId, t.title, t.author, authorId, t.pageCount, t.owned, t.ownedOrFormat, coverFor.get(pairKey(t.title, t.author)) ?? null, t.added]
+        `insert into tbr (user_id, title, author, author_id, page_count, word_count, owned, owned_or_format, cover_url, created_at, owned_added_at, unowned_added_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::date, case when $7 then $10::date end, case when not $7 then $10::date end)`,
+        [userId, t.title, t.author, authorId, t.pageCount, estimatedWords(t.pageCount), t.owned, t.ownedOrFormat, coverFor.get(pairKey(t.title, t.author)) ?? null, t.added]
       );
     }
 
