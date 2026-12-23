@@ -3,10 +3,11 @@ import { pool } from "@/lib/db";
 import { setMasterCover } from "@/lib/masterCovers";
 import type { SubgenreUse } from "@/app/shared/SubgenreInput";
 
-// Admin "Fill in books" (/admin/covers): a temporary helper for filling in
-// imported readers' missing details on their behalf -- the cover and genre
-// once per book, and each reader's own dates and format per copy. Books are
-// matched across accounts by book_key(title, author), like master covers.
+// Admin "Fill in books" (/admin/covers): every book on any account with a
+// gap -- cover, genre, subgenre, pages, words, dates or format -- filled in on
+// the reader's behalf. Book-wide details once per book, each reader's own
+// dates and format per copy. Books are matched across accounts by
+// book_key(title, author), like master covers.
 
 export type FillInCopy = {
   kind: "book" | "tbr";
@@ -29,8 +30,9 @@ export type FillInGroup = {
   series: string | null;
   seriesNumber: number | null;
   pageCount: number | null;
+  wordCount: number | null;
   copies: FillInCopy[];
-  missing: { cover: boolean; genre: boolean; subgenre: boolean; pages: boolean; format: boolean; dates: boolean };
+  missing: { cover: boolean; genre: boolean; subgenre: boolean; pages: boolean; words: boolean; format: boolean; dates: boolean };
 };
 
 export type FillInOptions = { genres: string[]; subgenres: SubgenreUse[]; formatRaws: string[]; series: string[] };
@@ -48,6 +50,7 @@ type CopyRow = {
   series: string | null;
   series_number: number | null;
   page_count: number | null;
+  word_count: number | null;
   status: string | null;
   date_started: string | null;
   date_finished: string | null;
@@ -60,14 +63,14 @@ type CopyRow = {
 export async function getFillInGroups(): Promise<FillInGroup[]> {
   const { rows } = await pool.query<CopyRow>(
     `select 'book' as kind, b.book_id as id, p.display_name as who, book_key(b.title, b.author) as k, b.title, b.author,
-            b.cover_url, b.genre, b.subgenre, b.series, b.series_number::float8 as series_number, b.page_count, b.status,
+            b.cover_url, b.genre, b.subgenre, b.series, b.series_number::float8 as series_number, b.page_count, b.word_count, b.status,
             to_char(b.date_started, 'YYYY-MM-DD') as date_started, to_char(b.date_finished, 'YYYY-MM-DD') as date_finished,
             b.format_type, b.format_raw
      from books b join profiles p on p.user_id = b.user_id
      where nullif(trim(b.author), '') is not null and upper(coalesce(b.status, '')) <> 'DNF'
      union all
      select 'tbr', t.id::int, p.display_name, book_key(t.title, t.author), t.title, t.author,
-            t.cover_url, t.genre, t.subgenre, null, null, t.page_count, null, null, null, null, null
+            t.cover_url, t.genre, t.subgenre, null, null, t.page_count, t.word_count, null, null, null, null, null
      from tbr t join profiles p on p.user_id = t.user_id
      where nullif(trim(t.author), '') is not null
      order by 6, 3`
@@ -84,6 +87,7 @@ export async function getFillInGroups(): Promise<FillInGroup[]> {
       genre: copies.some((c) => !c.genre),
       subgenre: copies.some((c) => !c.subgenre),
       pages: copies.some((c) => !c.page_count),
+      words: copies.some((c) => !c.word_count),
       format: books.some((c) => !c.format_type),
       dates: books.some((c) => !c.date_started || (c.status !== "reading" && !c.date_finished)),
     };
@@ -99,6 +103,7 @@ export async function getFillInGroups(): Promise<FillInGroup[]> {
       series: first((c) => c.series),
       seriesNumber: first((c) => c.series_number),
       pageCount: first((c) => c.page_count),
+      wordCount: first((c) => c.word_count),
       copies: copies.map((c) => ({
         kind: c.kind,
         id: c.id,
@@ -144,14 +149,18 @@ export type FillInSave = {
   series: string | null;
   seriesNumber: number | null;
   pageCount: number | null;
+  wordCount: number | null;
+  // Fill blank word counts from each copy's own pages, 300-330 words a page.
+  estimateWords: boolean;
   copies: { id: number; dateStarted: string | null; dateFinished: string | null; formatType: string | null; formatRaw: string | null }[];
 };
 
 export class FillInError extends Error {}
 
 // Book-wide fields go on every copy (genre, subgenre and series replace what's
-// there; pages only fill blanks, with a 300-330 words-a-page estimate where
-// words are blank too). Per-copy fields only touch that copy, and only the
+// there; pages and words only fill blanks -- each reader keeps their own
+// edition's -- with a 300-330 words-a-page estimate where words are blank and
+// pages were just given, or on request). Per-copy fields only touch that copy, and only the
 // library copies of this book. Blank inputs never clear anything.
 export async function saveFillIn(s: FillInSave): Promise<void> {
   const client = await pool.connect();
@@ -168,9 +177,11 @@ export async function saveFillIn(s: FillInSave): Promise<void> {
       await client.query(
         `update ${table} set genre = coalesce($2, genre), subgenre = coalesce($3, subgenre),
                 page_count = coalesce(page_count, $4),
-                word_count = coalesce(word_count, case when page_count is null and $4::int is not null then $4::int * (300 + floor(random() * 31)) end)
+                word_count = coalesce(word_count, $5::int,
+                  case when page_count is null and $4::int is not null then $4::int * (300 + floor(random() * 31))
+                       when $6 then page_count * (300 + floor(random() * 31)) end)
          where book_key(title, author) = $1`,
-        [key, s.genre, s.subgenre, s.pageCount]
+        [key, s.genre, s.subgenre, s.pageCount, s.wordCount, s.estimateWords]
       );
     }
     // Series lives on library copies only (the TBR has no series column).

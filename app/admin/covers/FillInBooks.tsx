@@ -18,6 +18,7 @@ const MISSING_LABELS: [MissingKey, string][] = [
   ["dates", "Dates"],
   ["format", "Format"],
   ["pages", "Pages"],
+  ["words", "Words"],
 ];
 
 const chipClass = (on: boolean) =>
@@ -97,6 +98,8 @@ function FillInModal({
   const [genre, setGenre] = useState(book.genre ?? "");
   const [subgenre, setSubgenre] = useState(book.subgenre ?? "");
   const [pages, setPages] = useState(book.pageCount ? String(book.pageCount) : "");
+  const [words, setWords] = useState("");
+  const [estimate, setEstimate] = useState(false);
   const [series, setSeries] = useState(book.series ?? "");
   const [seriesNumber, setSeriesNumber] = useState(book.seriesNumber != null ? String(book.seriesNumber) : "");
   const [copies, setCopies] = useState<Record<number, CopyForm>>(() =>
@@ -136,6 +139,8 @@ function FillInModal({
         series: series.trim() !== (book.series ?? "") ? series.trim() : null,
         series_number: seriesNumber !== (book.seriesNumber != null ? String(book.seriesNumber) : "") ? seriesNumber || null : null,
         page_count: book.pageCount ? null : pages || null,
+        word_count: estimate ? null : words || null,
+        estimate_words: estimate,
         copies: Object.entries(copies).map(([id, f]) => ({
           id: Number(id),
           date_started: f.dateStarted || null,
@@ -201,6 +206,25 @@ function FillInModal({
               <input type="number" min={1} className={fieldClass()} value={pages} onChange={(e) => setPages(e.target.value)} />
             </label>
           )}
+          {book.missing.words && (
+            <div className={modalLabelClass()}>
+              Words
+              <input
+                type="number"
+                min={1}
+                aria-label="Words"
+                className={fieldClass()}
+                disabled={estimate}
+                placeholder={book.wordCount ? book.wordCount.toLocaleString() : ""}
+                value={words}
+                onChange={(e) => setWords(e.target.value)}
+              />
+              <label className="mt-1 flex items-center gap-1.5 text-[11px] normal-case text-ink-warm-faint">
+                <input type="checkbox" checked={estimate} onChange={(e) => setEstimate(e.target.checked)} />
+                Estimate from pages (300–330 a page)
+              </label>
+            </div>
+          )}
         </div>
 
         <p className="mb-1 mt-5 text-[11px] uppercase tracking-wide text-ink-warm-faint">Each reader</p>
@@ -240,9 +264,9 @@ function FillInModal({
   );
 }
 
-// Temporary admin helper: every book (any account) with something missing,
-// as a grid. Click one to fill in its cover and genre for everyone, and each
-// reader's own dates and format, in one go.
+// Every book (any account) with something missing, as a grid filtered by
+// what's missing. Click one to fill in its cover, genre, pages and words for
+// everyone, and each reader's own dates and format, in one go.
 export function FillInBooks({ groups, options, onSaved }: { groups: FillInGroup[]; options: FillInOptions; onSaved: () => void }) {
   const [what, setWhat] = useState<MissingKey>("cover");
   const [reader, setReader] = useState<string | null>(null);
