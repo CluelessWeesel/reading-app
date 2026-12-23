@@ -5,6 +5,7 @@ import { fraunces } from "./fonts";
 import { fieldClass, modalLabelClass } from "./formControls";
 import { todayLocalIso } from "./isoDate";
 import { BookCombobox } from "./BookCombobox";
+import { CatalogSearch, type CatalogBook } from "./CatalogSearch";
 import { CoverThumb } from "./CoverThumb";
 import { useAutoWordCount } from "./AutoWordsContext";
 
@@ -31,6 +32,8 @@ type LibraryOption = {
   word_count: number | null;
   page_count: number | null;
   last_activity: string | null;
+  series?: string | null;
+  series_number?: number | null;
 };
 
 const FORMAT_OPTIONS = [
@@ -99,6 +102,25 @@ export function StartBookModal({
     setWordCount(book.word_count != null ? String(book.word_count) : "");
     autoWords.reset(book.word_count != null ? String(book.word_count) : "");
     setPageCount(book.page_count != null ? String(book.page_count) : "");
+    if (book.word_count == null && book.page_count != null) autoWords.pagesChanged(String(book.page_count));
+  }
+
+  // A book from the LibriDen-wide search: its agreed title/author and shared
+  // details. Words are per edition, so they come from this reader's pages.
+  function selectCatalogBook(b: CatalogBook) {
+    selectMatchedBook({
+      id: 0,
+      title: b.title,
+      author: b.author,
+      cover_url: b.coverUrl,
+      genre: b.genre,
+      subgenre: b.subgenre,
+      word_count: null,
+      page_count: b.pageCount,
+      last_activity: null,
+      series: b.series,
+      series_number: b.seriesNumber,
+    });
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -145,6 +167,8 @@ export function StartBookModal({
               genre: matchedBook!.genre,
               subgenre: matchedBook!.subgenre,
               cover_url: matchedBook!.cover_url,
+              series: matchedBook!.series ?? null,
+              series_number: matchedBook!.series_number ?? null,
               format_type: formatType,
               word_count: wordCount.trim() ? Number(wordCount) : null,
               page_count: pageCount.trim() ? Number(pageCount) : null,
@@ -287,18 +311,14 @@ export function StartBookModal({
           ) : newEntryMode === "search" ? (
             <div>
               <label className={modalLabelClass()}>Title</label>
-              <BookCombobox<LibraryOption>
-                onSelect={selectMatchedBook}
-                placeholder="Search your library..."
+              <CatalogSearch
                 autoFocus
+                onSelect={selectCatalogBook}
+                onManual={(typed) => {
+                  setNewTitle(typed);
+                  setNewEntryMode("manual");
+                }}
               />
-              <button
-                type="button"
-                onClick={() => setNewEntryMode("manual")}
-                className="mt-2 text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
-              >
-                Can&apos;t find it? Type a new title instead
-              </button>
             </div>
           ) : (
             <>
@@ -326,7 +346,7 @@ export function StartBookModal({
                 onClick={() => setNewEntryMode("search")}
                 className="text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
               >
-                Search your library instead
+                Search LibriDen instead
               </button>
             </>
           )}

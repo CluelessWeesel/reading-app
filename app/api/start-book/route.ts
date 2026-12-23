@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const { source, tbrId, title, author, genre, subgenre, cover_url, format_type, word_count, page_count, date_started } =
+  const { source, tbrId, title, author, genre, subgenre, cover_url, series, series_number, format_type, word_count, page_count, date_started } =
     body as Record<string, unknown>;
 
   if (typeof format_type !== "string" || !FORMAT_TYPES.has(format_type)) {
@@ -55,6 +55,9 @@ export async function POST(request: NextRequest) {
     let bookWordCount: number | null;
     let bookPageCount: number | null;
     let tbrIdNum: number | null = null;
+    // Only from the LibriDen-wide search (CatalogSearch); the TBR has no series.
+    const bookSeries = source === "new" && typeof series === "string" && series.trim() ? series.trim() : null;
+    const bookSeriesNumber = bookSeries && isFiniteNumber(series_number) && series_number >= 0 ? series_number : null;
     // Carried silently onto the book row -- never touched by anything in
     // this request/response, so the client never sees the value it's
     // relaying. predicted_at travels with it verbatim (not re-stamped),
@@ -108,10 +111,9 @@ export async function POST(request: NextRequest) {
       gatewayNote = rows[0].gateway_note;
       gatewayCheckedAt = rows[0].gateway_checked_at;
     } else {
-      // genre/subgenre/cover_url are only ever populated by the BookCombobox
-      // "search your library" path in StartBookModal (prefilled from an
-      // existing books row); the plain-text manual-entry path never sends
-      // them, same as before.
+      // genre/subgenre/cover_url/series are only ever populated by the
+      // LibriDen-wide search in StartBookModal (CatalogSearch); the
+      // plain-text manual-entry path never sends them.
       bookTitle = (title as string).trim();
       bookAuthor = typeof author === "string" ? author.trim() || null : null;
       bookGenre = typeof genre === "string" ? genre : null;
@@ -129,8 +131,8 @@ export async function POST(request: NextRequest) {
     bookCoverUrl ??= await findSharedCover(client, bookTitle, bookAuthor);
 
     const { rows: bookRows } = await client.query(
-      `insert into books (user_id, title, author, genre, subgenre, cover_url, author_id, format_type, word_count, page_count, status, date_started, reread, predicted_score, predicted_margin, predicted_at, gateway_book_id, gateway_person, gateway_source, gateway_note, gateway_checked_at)
-       values ($19, $1, $2, $3, $4, $5, $6, $7, $8, $9, 'reading', $10, false, $11, $12, $13, $14, $15, $16, $17, $18)
+      `insert into books (user_id, title, author, genre, subgenre, cover_url, author_id, format_type, word_count, page_count, status, date_started, reread, predicted_score, predicted_margin, predicted_at, gateway_book_id, gateway_person, gateway_source, gateway_note, gateway_checked_at, series, series_number)
+       values ($19, $1, $2, $3, $4, $5, $6, $7, $8, $9, 'reading', $10, false, $11, $12, $13, $14, $15, $16, $17, $18, $20, $21)
        returning book_id`,
       [
         bookTitle,
@@ -152,6 +154,8 @@ export async function POST(request: NextRequest) {
         gatewayNote,
         gatewayCheckedAt,
         user.id,
+        bookSeries,
+        bookSeriesNumber,
       ]
     );
     const bookId = bookRows[0].book_id;

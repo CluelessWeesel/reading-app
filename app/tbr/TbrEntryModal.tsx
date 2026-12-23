@@ -6,6 +6,7 @@ import { fieldClass, modalLabelClass } from "../shared/formControls";
 import { GatewayPicker, type GatewayValue, type ResolvedGatewayBook } from "../shared/GatewayPicker";
 import type { TbrEntry } from "./types";
 import { useAutoWordCount } from "../shared/AutoWordsContext";
+import { CatalogSearch, type CatalogBook } from "../shared/CatalogSearch";
 
 function toGatewayValue(entry: TbrEntry | null): GatewayValue {
   return {
@@ -103,6 +104,17 @@ export function TbrEntryModal({
 }) {
   const [form, setForm] = useState<FormState>(() => toFormState(entry));
   const autoWords = useAutoWordCount(form.word_count, (v) => setForm((f) => ({ ...f, word_count: v })));
+  // A new entry starts with the LibriDen-wide search so the title and author
+  // match everyone else's copy; "Add it by hand" drops to the plain fields.
+  const [searching, setSearching] = useState(!entry);
+
+  function pickCatalogBook(b: CatalogBook) {
+    const pages = b.pageCount != null ? String(b.pageCount) : "";
+    setForm((f) => ({ ...f, title: b.title, author: b.author, genre: b.genre ?? "", subgenre: b.subgenre ?? "", page_count: pages, word_count: "" }));
+    autoWords.reset("");
+    autoWords.pagesChanged(pages);
+    setSearching(false);
+  }
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -221,193 +233,213 @@ export function TbrEntryModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className={modalLabelClass()} htmlFor="tbr-title">Title</label>
-            <input
-              id="tbr-title"
-              className={fieldClass()}
-              value={form.title}
-              onChange={(e) => set("title", e.target.value)}
-              autoFocus
-            />
-          </div>
-
-          <div>
-            <label className={modalLabelClass()} htmlFor="tbr-author">Author</label>
-            <input
-              id="tbr-author"
-              className={fieldClass()}
-              value={form.author}
-              onChange={(e) => set("author", e.target.value)}
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className={modalLabelClass()} htmlFor="tbr-genre">Genre</label>
-              <select
-                id="tbr-genre"
-                className={fieldClass()}
-                value={form.genre}
-                onChange={(e) => set("genre", e.target.value)}
-              >
-                <option value="">None</option>
-                {allGenres.map((g) => (
-                  <option key={g} value={g}>{g}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className={modalLabelClass()} htmlFor="tbr-subgenre">Subgenre</label>
-              <input
-                id="tbr-subgenre"
-                className={fieldClass()}
-                value={form.subgenre}
-                onChange={(e) => set("subgenre", e.target.value)}
-                list="tbr-subgenre-options"
-              />
-              <datalist id="tbr-subgenre-options">
-                {subgenreOptions.map((s) => (
-                  <option key={s} value={s} />
-                ))}
-              </datalist>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className={modalLabelClass()} htmlFor="tbr-word-count">Word count</label>
-              <input
-                id="tbr-word-count"
-                className={fieldClass()}
-                type="number"
-                step="1"
-                min="0"
-                value={form.word_count}
-                onChange={(e) => {
-                  set("word_count", e.target.value);
-                  autoWords.wordsChanged();
-                }}
-              />
-            </div>
-            <div>
-              <label className={modalLabelClass()} htmlFor="tbr-page-count">Page count</label>
-              <input
-                id="tbr-page-count"
-                className={fieldClass()}
-                type="number"
-                step="1"
-                min="0"
-                value={form.page_count}
-                onChange={(e) => {
-                  set("page_count", e.target.value);
-                  autoWords.pagesChanged(e.target.value);
-                }}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className={modalLabelClass()} htmlFor="tbr-owned-format">Owned / format</label>
-              <input
-                id="tbr-owned-format"
-                className={fieldClass()}
-                value={form.owned_or_format}
-                onChange={(e) => set("owned_or_format", e.target.value)}
-                list="owned-format-options"
-              />
-              <datalist id="owned-format-options">
-                {ownedFormatOptions.map((o) => (
-                  <option key={o} value={o} />
-                ))}
-              </datalist>
-            </div>
-            <div>
-              <label className={modalLabelClass()} htmlFor="tbr-owned">Owned</label>
-              <select
-                id="tbr-owned"
-                className={fieldClass()}
-                value={form.owned}
-                onChange={(e) => set("owned", e.target.value as FormState["owned"])}
-              >
-                <option value="unsorted">Unsorted</option>
-                <option value="owned">Owned</option>
-                <option value="not_owned">Not owned</option>
-              </select>
-            </div>
-          </div>
-
-          <div>
-            <span className={modalLabelClass()}>Borrowable from</span>
-            <div className="flex gap-4">
-              <label className="flex items-center gap-2 text-sm text-ink-warm">
-                <input
-                  type="checkbox"
-                  checked={form.library_uni}
-                  onChange={(e) => set("library_uni", e.target.checked)}
-                  className="accent-accent"
-                />
-                Uni library
-              </label>
-              <label className="flex items-center gap-2 text-sm text-ink-warm">
-                <input
-                  type="checkbox"
-                  checked={form.library_other}
-                  onChange={(e) => set("library_other", e.target.checked)}
-                  className="accent-accent"
-                />
-                Another library
-              </label>
-            </div>
-          </div>
-
-          <div className="border-t border-gold pt-4">
-            <GatewayPicker
-              value={gateway}
-              onChange={(next) => {
-                setGateway(next);
-                setGatewayTouched(true);
-              }}
-              initialBook={toResolvedGatewayBook(entry)}
-            />
-          </div>
-
-          {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-
-          <div className="flex items-center justify-between pt-2">
-            {entry ? (
+        {searching ? (
+          <CatalogSearch
+            autoFocus
+            onSelect={pickCatalogBook}
+            onManual={(typed) => {
+              set("title", typed);
+              setSearching(false);
+            }}
+          />
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {!entry && (
               <button
                 type="button"
-                onClick={handleDelete}
-                disabled={deleting}
-                className="text-sm text-red-600 underline decoration-dotted underline-offset-4 hover:text-red-700 disabled:opacity-50 dark:text-red-400"
+                onClick={() => setSearching(true)}
+                className="text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
               >
-                {deleting ? "Deleting..." : "Delete"}
+                Search LibriDen instead
               </button>
-            ) : (
-              <span />
             )}
-
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-full border border-gold px-4 py-1.5 text-sm text-ink-warm-muted hover:text-ink-warm"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-full bg-accent px-4 py-1.5 text-sm text-on-accent transition disabled:opacity-50"
-              >
-                {saving ? "Saving..." : "Save"}
-              </button>
+            <div>
+              <label className={modalLabelClass()} htmlFor="tbr-title">Title</label>
+              <input
+                id="tbr-title"
+                className={fieldClass()}
+                value={form.title}
+                onChange={(e) => set("title", e.target.value)}
+                autoFocus
+              />
             </div>
-          </div>
-        </form>
+
+            <div>
+              <label className={modalLabelClass()} htmlFor="tbr-author">Author</label>
+              <input
+                id="tbr-author"
+                className={fieldClass()}
+                value={form.author}
+                onChange={(e) => set("author", e.target.value)}
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className={modalLabelClass()} htmlFor="tbr-genre">Genre</label>
+                <select
+                  id="tbr-genre"
+                  className={fieldClass()}
+                  value={form.genre}
+                  onChange={(e) => set("genre", e.target.value)}
+                >
+                  <option value="">None</option>
+                  {allGenres.map((g) => (
+                    <option key={g} value={g}>{g}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className={modalLabelClass()} htmlFor="tbr-subgenre">Subgenre</label>
+                <input
+                  id="tbr-subgenre"
+                  className={fieldClass()}
+                  value={form.subgenre}
+                  onChange={(e) => set("subgenre", e.target.value)}
+                  list="tbr-subgenre-options"
+                />
+                <datalist id="tbr-subgenre-options">
+                  {subgenreOptions.map((s) => (
+                    <option key={s} value={s} />
+                  ))}
+                </datalist>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className={modalLabelClass()} htmlFor="tbr-word-count">Word count</label>
+                <input
+                  id="tbr-word-count"
+                  className={fieldClass()}
+                  type="number"
+                  step="1"
+                  min="0"
+                  value={form.word_count}
+                  onChange={(e) => {
+                    set("word_count", e.target.value);
+                    autoWords.wordsChanged();
+                  }}
+                />
+              </div>
+              <div>
+                <label className={modalLabelClass()} htmlFor="tbr-page-count">Page count</label>
+                <input
+                  id="tbr-page-count"
+                  className={fieldClass()}
+                  type="number"
+                  step="1"
+                  min="0"
+                  value={form.page_count}
+                  onChange={(e) => {
+                    set("page_count", e.target.value);
+                    autoWords.pagesChanged(e.target.value);
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className={modalLabelClass()} htmlFor="tbr-owned-format">Owned / format</label>
+                <input
+                  id="tbr-owned-format"
+                  className={fieldClass()}
+                  value={form.owned_or_format}
+                  onChange={(e) => set("owned_or_format", e.target.value)}
+                  list="owned-format-options"
+                />
+                <datalist id="owned-format-options">
+                  {ownedFormatOptions.map((o) => (
+                    <option key={o} value={o} />
+                  ))}
+                </datalist>
+              </div>
+              <div>
+                <label className={modalLabelClass()} htmlFor="tbr-owned">Owned</label>
+                <select
+                  id="tbr-owned"
+                  className={fieldClass()}
+                  value={form.owned}
+                  onChange={(e) => set("owned", e.target.value as FormState["owned"])}
+                >
+                  <option value="unsorted">Unsorted</option>
+                  <option value="owned">Owned</option>
+                  <option value="not_owned">Not owned</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <span className={modalLabelClass()}>Borrowable from</span>
+              <div className="flex gap-4">
+                <label className="flex items-center gap-2 text-sm text-ink-warm">
+                  <input
+                    type="checkbox"
+                    checked={form.library_uni}
+                    onChange={(e) => set("library_uni", e.target.checked)}
+                    className="accent-accent"
+                  />
+                  Uni library
+                </label>
+                <label className="flex items-center gap-2 text-sm text-ink-warm">
+                  <input
+                    type="checkbox"
+                    checked={form.library_other}
+                    onChange={(e) => set("library_other", e.target.checked)}
+                    className="accent-accent"
+                  />
+                  Another library
+                </label>
+              </div>
+            </div>
+
+            <div className="border-t border-gold pt-4">
+              <GatewayPicker
+                value={gateway}
+                onChange={(next) => {
+                  setGateway(next);
+                  setGatewayTouched(true);
+                }}
+                initialBook={toResolvedGatewayBook(entry)}
+              />
+            </div>
+
+            {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+
+            <div className="flex items-center justify-between pt-2">
+              {entry ? (
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  disabled={deleting}
+                  className="text-sm text-red-600 underline decoration-dotted underline-offset-4 hover:text-red-700 disabled:opacity-50 dark:text-red-400"
+                >
+                  {deleting ? "Deleting..." : "Delete"}
+                </button>
+              ) : (
+                <span />
+              )}
+
+              <div className="flex gap-3">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-full border border-gold px-4 py-1.5 text-sm text-ink-warm-muted hover:text-ink-warm"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-full bg-accent px-4 py-1.5 text-sm text-on-accent transition disabled:opacity-50"
+                >
+                  {saving ? "Saving..." : "Save"}
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );
