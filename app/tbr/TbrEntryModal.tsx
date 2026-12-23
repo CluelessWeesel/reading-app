@@ -5,6 +5,7 @@ import { fraunces } from "../shared/fonts";
 import { fieldClass, modalLabelClass } from "../shared/formControls";
 import { GatewayPicker, type GatewayValue, type ResolvedGatewayBook } from "../shared/GatewayPicker";
 import type { TbrEntry } from "./types";
+import { useAutoWordCount } from "../shared/AutoWordsContext";
 
 function toGatewayValue(entry: TbrEntry | null): GatewayValue {
   return {
@@ -101,6 +102,7 @@ export function TbrEntryModal({
   onDeleted: (id: number) => void;
 }) {
   const [form, setForm] = useState<FormState>(() => toFormState(entry));
+  const autoWords = useAutoWordCount(form.word_count, (v) => setForm((f) => ({ ...f, word_count: v })));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -283,7 +285,10 @@ export function TbrEntryModal({
                 step="1"
                 min="0"
                 value={form.word_count}
-                onChange={(e) => set("word_count", e.target.value)}
+                onChange={(e) => {
+                  set("word_count", e.target.value);
+                  autoWords.wordsChanged();
+                }}
               />
             </div>
             <div>
@@ -295,7 +300,10 @@ export function TbrEntryModal({
                 step="1"
                 min="0"
                 value={form.page_count}
-                onChange={(e) => set("page_count", e.target.value)}
+                onChange={(e) => {
+                  set("page_count", e.target.value);
+                  autoWords.pagesChanged(e.target.value);
+                }}
               />
             </div>
           </div>

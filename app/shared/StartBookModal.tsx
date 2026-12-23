@@ -6,6 +6,7 @@ import { fieldClass, modalLabelClass } from "./formControls";
 import { todayLocalIso } from "./isoDate";
 import { BookCombobox } from "./BookCombobox";
 import { CoverThumb } from "./CoverThumb";
+import { useAutoWordCount } from "./AutoWordsContext";
 
 type TbrOption = {
   id: number;
@@ -65,6 +66,7 @@ export function StartBookModal({
   const [pageCount, setPageCount] = useState(
     initialTbrEntry?.page_count != null ? String(initialTbrEntry.page_count) : ""
   );
+  const autoWords = useAutoWordCount(wordCount, setWordCount);
 
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -88,12 +90,14 @@ export function StartBookModal({
   function selectTbr(entry: TbrOption) {
     setSelectedTbr(entry);
     setWordCount(entry.word_count != null ? String(entry.word_count) : "");
+    autoWords.reset(entry.word_count != null ? String(entry.word_count) : "");
     setPageCount(entry.page_count != null ? String(entry.page_count) : "");
   }
 
   function selectMatchedBook(book: LibraryOption) {
     setMatchedBook(book);
     setWordCount(book.word_count != null ? String(book.word_count) : "");
+    autoWords.reset(book.word_count != null ? String(book.word_count) : "");
     setPageCount(book.page_count != null ? String(book.page_count) : "");
   }
 
@@ -351,7 +355,10 @@ export function StartBookModal({
                 step="any"
                 min="0"
                 value={wordCount}
-                onChange={(e) => setWordCount(e.target.value)}
+                onChange={(e) => {
+                  setWordCount(e.target.value);
+                  autoWords.wordsChanged();
+                }}
               />
             </div>
             <div>
@@ -363,7 +370,10 @@ export function StartBookModal({
                 step="1"
                 min="1"
                 value={pageCount}
-                onChange={(e) => setPageCount(e.target.value)}
+                onChange={(e) => {
+                  setPageCount(e.target.value);
+                  autoWords.pagesChanged(e.target.value);
+                }}
               />
             </div>
           </div>

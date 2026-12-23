@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { Names } from "../shared/NamesContext";
+import { useAutoWords } from "../shared/AutoWordsContext";
 
 // Labels for lib/sharing.ts's SHAREABLE_SECTIONS, in display order.
 const SECTION_LABELS: { key: string; label: string }[] = [
@@ -63,6 +64,8 @@ export function AccountView({
   const [libraryName, setLibraryName] = useState(names.libraryName);
   const [awardsName, setAwardsName] = useState(names.awardsName);
   const [namesStatus, setNamesStatus] = useState<Status>(null);
+  const [autoWords, setAutoWords] = useState(useAutoWords());
+  const [wordsStatus, setWordsStatus] = useState<Status>(null);
   const [name, setName] = useState(displayName);
   const [nameStatus, setNameStatus] = useState<Status>(null);
   const [newEmail, setNewEmail] = useState(email);
@@ -118,6 +121,23 @@ export function AccountView({
     } finally {
       setBusy(false);
     }
+  }
+
+  async function saveAutoWords(on: boolean) {
+    setAutoWords(on);
+    setWordsStatus(null);
+    const res = await fetch("/api/app-settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: "auto_words", value: String(on) }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setAutoWords(!on);
+      return setWordsStatus({ kind: "error", message: "Couldn't save that." });
+    }
+    setWordsStatus({ kind: "ok", message: "Saved." });
+    // The book forms read this from the layout.
+    router.refresh();
   }
 
   async function saveHandle(e: React.FormEvent) {
@@ -268,6 +288,19 @@ export function AccountView({
           </button>
         </form>
         <StatusLine status={namesStatus} />
+      </Section>
+
+      <Section title="Word counts">
+        <label className="flex items-start gap-2 text-sm text-ink-warm">
+          <input type="checkbox" className="mt-1" checked={autoWords} onChange={(e) => saveAutoWords(e.target.checked)} />
+          <span>
+            Estimate word counts from pages
+            <span className="block text-xs text-ink-warm-faint">
+              When you enter a book&apos;s pages, its word count fills in at 300–330 words a page. You can still type a real count over it.
+            </span>
+          </span>
+        </label>
+        <StatusLine status={wordsStatus} />
       </Section>
 
       <Section title="Sharing">

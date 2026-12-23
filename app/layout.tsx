@@ -6,6 +6,8 @@ import { getNames } from "@/lib/names";
 import { NavBar } from "./NavBar";
 import { SITE_NAME } from "./shared/AuthShell";
 import { NamesProvider } from "./shared/NamesContext";
+import { AutoWordsProvider } from "./shared/AutoWordsContext";
+import { pool } from "@/lib/db";
 import { NavigationOverlay } from "./shared/NavigationOverlay";
 import { ThemeScript } from "./shared/ThemeScript";
 import "./globals.css";
@@ -33,6 +35,7 @@ export default async function RootLayout({
   const user = await getCurrentUser();
   const names = user ? await getNames(user) : { libraryName: SITE_NAME, awardsName: "Book Awards" };
   const tbrBadge = user ? await pendingCount(user.id) : 0;
+  const autoWords = user ? (await pool.query<{ enabled: boolean }>(`select auto_words_on($1) as enabled`, [user.id])).rows[0].enabled : false;
   return (
     <html
       lang="en"
@@ -50,7 +53,7 @@ export default async function RootLayout({
       <body className="bg-texture min-h-full flex flex-col">
         <NamesProvider names={names}>
           <NavBar isAdmin={user?.isAdmin ?? false} displayName={user?.displayName ?? null} tbrBadge={tbrBadge} />
-          {children}
+          <AutoWordsProvider on={autoWords}>{children}</AutoWordsProvider>
           <NavigationOverlay />
         </NamesProvider>
       </body>

@@ -7,6 +7,7 @@ import { fieldClass, modalLabelClass } from "../formControls";
 import { FORMAT_LABELS } from "../formatLabels";
 import { todayLocalIso } from "../isoDate";
 import { CeremonyStepShell } from "./CeremonyStepShell";
+import { useAutoWordCount } from "../AutoWordsContext";
 
 type FormState = {
   title: string;
@@ -79,6 +80,7 @@ export function ConfirmDetailsStep({
   onNext: (updated: Book) => void;
 }) {
   const [form, setForm] = useState<FormState>(() => toFormState(book));
+  const autoWords = useAutoWordCount(form.word_count, (v) => setForm((f) => ({ ...f, word_count: v })));
   const [allGenres, setAllGenres] = useState<string[]>([]);
   const [seriesOptions, setSeriesOptions] = useState<string[]>([]);
   const [metadataError, setMetadataError] = useState(false);
@@ -228,11 +230,11 @@ export function ConfirmDetailsStep({
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className={modalLabelClass()} htmlFor="cf-word-count">Word count</label>
-            <input id="cf-word-count" className={fieldClass()} type="number" step="any" value={form.word_count} onChange={(e) => set("word_count", e.target.value)} />
+            <input id="cf-word-count" className={fieldClass()} type="number" step="any" value={form.word_count} onChange={(e) => { set("word_count", e.target.value); autoWords.wordsChanged(); }} />
           </div>
           <div>
             <label className={modalLabelClass()} htmlFor="cf-page-count">Page count</label>
-            <input id="cf-page-count" className={fieldClass()} type="number" step="1" value={form.page_count} onChange={(e) => set("page_count", e.target.value)} />
+            <input id="cf-page-count" className={fieldClass()} type="number" step="1" value={form.page_count} onChange={(e) => { set("page_count", e.target.value); autoWords.pagesChanged(e.target.value); }} />
           </div>
         </div>
         <div className="grid grid-cols-2 gap-4">

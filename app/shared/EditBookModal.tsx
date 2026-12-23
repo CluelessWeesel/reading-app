@@ -10,6 +10,7 @@ import { classifyYearEdit } from "./adjustmentWindow";
 import { EditGuardModal } from "./EditGuardModal";
 import { GatewayPicker, type GatewayValue, type ResolvedGatewayBook } from "./GatewayPicker";
 import type { Book } from "./bookTypes";
+import { useAutoWordCount } from "./AutoWordsContext";
 
 function toGatewayValue(book: Book): GatewayValue {
   return {
@@ -143,6 +144,7 @@ export function EditBookModal({
   onDeleted?: (bookId: number) => void;
 }) {
   const [form, setForm] = useState<FormState>(() => toFormState(book));
+  const autoWords = useAutoWordCount(form.word_count, (v) => setForm((f) => ({ ...f, word_count: v })));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -479,7 +481,10 @@ export function EditBookModal({
                 type="number"
                 step="1"
                 value={form.page_count}
-                onChange={(e) => set("page_count", e.target.value)}
+                onChange={(e) => {
+                  set("page_count", e.target.value);
+                  autoWords.pagesChanged(e.target.value);
+                }}
               />
             </div>
           </div>
@@ -493,7 +498,10 @@ export function EditBookModal({
                 type="number"
                 step="any"
                 value={form.word_count}
-                onChange={(e) => set("word_count", e.target.value)}
+                onChange={(e) => {
+                  set("word_count", e.target.value);
+                  autoWords.wordsChanged();
+                }}
               />
             </div>
             <div>
