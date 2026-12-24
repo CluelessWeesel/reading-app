@@ -71,7 +71,7 @@ export async function POST(
     let addedToHolding = false;
     if (fillRows[0]?.value === "true") {
       const { rows: holdingRows } = await client.query(
-        `select coalesce(max(bt.position), -1) + 1 as next_position
+        `select coalesce(max(position), -1) + 1 as next_position
          from book_tiers
          where user_id = $1 and tier = 'holding'`,
         [user.id]

@@ -21,7 +21,7 @@ export function WeeselsWatchStep({
   book: Book;
   stepIndex: number;
   totalSteps: number;
-  onFinish: () => void;
+  onFinish: () => Promise<void>;
   onBack: () => void;
 }) {
   const { awardsName } = useNames();
@@ -65,7 +65,7 @@ export function WeeselsWatchStep({
           throw new Error(body.error || "Save failed.");
         }
       }
-      onFinish();
+      await onFinish();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Save failed.");
     } finally {
@@ -79,8 +79,8 @@ export function WeeselsWatchStep({
         title={`${awardsName} watch?`}
         stepIndex={stepIndex}
         totalSteps={totalSteps}
-        onNext={onFinish}
-        onSkip={onFinish}
+        onNext={handleFinish}
+        onSkip={handleFinish}
         onBack={onBack}
       >
         <p className="text-sm text-ink-warm-faint">Loading...</p>

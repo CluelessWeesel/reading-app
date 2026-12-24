@@ -44,8 +44,10 @@ export function FinishBookCeremony({
   }
 
   async function handleFinish() {
+    // Throws on failure so the last step shows the error and stays put.
     const res = await fetch(`/api/finish-book/${book.book_id}`, { method: "POST" });
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Couldn't finish the book -- try again.");
     setClosingData({ yearRead: data.year_read, yearTotals: data.year_totals, addedToHolding: data.added_to_holding });
     setStep("closing");
     const finishedBook: Book = {
