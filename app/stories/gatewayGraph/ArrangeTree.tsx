@@ -14,6 +14,7 @@ const ROOT_SIZE = 70;
 const PADDING = 160;
 const STICKY_COL_W = 64;
 const DRAG_THRESHOLD = 6;
+const LOCKED_ROOTS_KEY = "arrange-tree:locked-roots";
 // Temporarily off while arranging -- a slightly-short drag kept counting as
 // a tap and navigating away to the book. Flip back to true to restore.
 const OPEN_BOOK_ON_TAP = false;
@@ -45,6 +46,10 @@ function anchorAt(el: HTMLDivElement, zoom: number, offsetX: number, offsetY: nu
 // server data only on success.
 async function persistBookX(bookId: number, x: number): Promise<boolean> {
   return postPlacement("/api/gateway-graph/place-book", { book_id: bookId, x });
+}
+
+async function persistBooksX(placements: { book_id: number; x: number }[]): Promise<boolean> {
+  return postPlacement("/api/gateway-graph/place-books", { placements });
 }
 
 async function persistNodeXY(nodeKey: string, x: number, y: number): Promise<boolean> {
@@ -419,6 +424,15 @@ export function ArrangeTree({
   // read at pointerup, listeners attach to `window` inside onPointerDown
   // and are removed on pointerup/pointercancel, a drag-distance threshold
   // distinguishes a tap (navigate to the dossier) from an actual drag.
+  // The placed books under a person/source root -- its whole bloodline,
+  // since a person/source can only ever be a root.
+  function branchBooks(rootKey: string): { bookId: number; x: number }[] {
+    const bloodline = summary.bloodlines.find((b) => b.rootKey === rootKey);
+    if (!bloodline) return [];
+    const keys = new Set(bloodline.nodes.map((n) => n.node.key));
+    return graph.nodes.flatMap((n) => (n.kind === "book" && keys.has(n.key) ? [{ bookId: n.bookId, x: n.x }] : []));
+  }
+
   function handleBookPointerDown(e: React.PointerEvent, bookId: number, startNodeX: number) {
     if (e.button !== 0) return;
     const startClientX = e.clientX;
@@ -499,6 +513,9 @@ export function ArrangeTree({
     let liveX = startX;
     let liveY = startY;
     const el = rootElRefs.current.get(nodeKey);
+    // Locked: every placed book in its tree slides sideways with it (books
+    // stay on their own date rows, so only X follows).
+    const branch = lockedRoots.has(nodeKey) ? branchBooks(nodeKey) : [];
 
     function onMove(ev: PointerEvent) {
       const dx = ev.clientX - startClientX;
@@ -511,6 +528,10 @@ export function ArrangeTree({
         el.style.left = `${(liveX - offsetX) * zoom}px`;
         el.style.top = `${(liveY - offsetY) * zoom}px`;
       }
+      for (const b of branch) {
+        const bookEl = bookElRefs.current.get(b.bookId);
+        if (bookEl) bookEl.style.left = `${(b.x + liveX - startX - offsetX) * zoom}px`;
+      }
     }
     function onUp() {
       window.removeEventListener("pointermove", onMove);
@@ -519,10 +540,43 @@ export function ArrangeTree({
       if (!dragStarted) return;
       setNodeOverrides((prev) => new Map(prev).set(nodeKey, { x: liveX, y: liveY }));
       save(persistNodeXY(nodeKey, liveX, liveY));
+      if (branch.length > 0) {
+        const moved = branch.map((b) => ({ book_id: b.bookId, x: b.x + liveX - startX }));
+        setPlacementOverrides((prev) => {
+          const next = new Map(prev);
+          for (const m of moved) next.set(m.book_id, m.x);
+          return next;
+        });
+        save(persistBooksX(moved));
+      }
     }
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
+  }
+
+  // Person/source roots whose whole tree moves with them when dragged --
+  // toggled from the lock box on hover, remembered on this device.
+  const [lockedRoots, setLockedRoots] = useState<Set<string>>(() => {
+    try {
+      const raw = typeof window === "undefined" ? null : window.localStorage.getItem(LOCKED_ROOTS_KEY);
+      return new Set(raw ? (JSON.parse(raw) as string[]) : []);
+    } catch {
+      return new Set();
+    }
+  });
+  function toggleLocked(nodeKey: string) {
+    setLockedRoots((prev) => {
+      const next = new Set(prev);
+      if (next.has(nodeKey)) next.delete(nodeKey);
+      else next.add(nodeKey);
+      try {
+        window.localStorage.setItem(LOCKED_ROOTS_KEY, JSON.stringify([...next]));
+      } catch {
+        // per-device convenience only
+      }
+      return next;
+    });
   }
 
   // Click a line to select it: that reveals its on-line handle plus the
@@ -817,23 +871,42 @@ export function ArrangeTree({
                   ref={ref}
                   onPointerDown={onPointerDown}
                   onClick={onClick}
-                  className={`pointer-events-auto absolute flex select-none flex-col items-center ${
+                  className={`group pointer-events-auto absolute flex select-none flex-col items-center hover:z-20 ${
                     readOnly ? (n.kind === "book" ? "cursor-pointer" : "") : "touch-none cursor-grab"
-                  } ${
-                    n.kind !== "book" ? "group hover:z-20" : ""
                   }`}
                   style={{ left, top, transform: "translate(-50%, -50%)" }}
                 >
                   {n.kind === "book" ? (
-                    <div style={{ width: BOOK_W * zoom, height: BOOK_H * zoom }} className="overflow-hidden rounded shadow-md">
-                      <CoverThumb title={n.title} coverUrl={n.coverUrl} className="h-full w-full" />
-                    </div>
+                    <>
+                      <RootNameBubble name={n.title} />
+                      <div style={{ width: BOOK_W * zoom, height: BOOK_H * zoom }} className="overflow-hidden rounded shadow-md">
+                        <CoverThumb title={n.title} coverUrl={n.coverUrl} className="h-full w-full" />
+                      </div>
+                    </>
                   ) : (
                     <>
                       <RootNameBubble name={n.name} />
                       <div style={{ width: ROOT_SIZE * zoom, height: ROOT_SIZE * zoom, fontSize: 16 * zoom }}>
                         <RootAvatar nodeKey={n.key} name={n.name} />
                       </div>
+                      {!readOnly && (
+                        <label
+                          // Its own control, not the start of a drag.
+                          onPointerDown={(e) => e.stopPropagation()}
+                          title="Lock: drag this to move its whole tree"
+                          className={`absolute left-1/2 top-full mt-1.5 flex -translate-x-1/2 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-gold bg-surface-3 px-2 py-0.5 text-xs text-ink-warm shadow-sm transition-opacity ${
+                            lockedRoots.has(n.key) ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={lockedRoots.has(n.key)}
+                            onChange={() => toggleLocked(n.key)}
+                            className="accent-accent"
+                          />
+                          <span aria-hidden>🔒</span>
+                        </label>
+                      )}
                     </>
                   )}
                 </div>
