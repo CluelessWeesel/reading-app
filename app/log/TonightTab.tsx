@@ -12,16 +12,19 @@ import {
   positionQuestionLabel,
 } from "../shared/positionMath";
 import { BackfillForm } from "./BackfillForm";
+import { AudioPositionInput } from "./AudioPositionInput";
 import type { CurrentBookForLog } from "./types";
 
 export function TonightTab({
   currentBooks,
   onBooksUpdated,
   onCoverChange,
+  onBookChanged,
 }: {
   currentBooks: CurrentBookForLog[];
   onBooksUpdated: (updates: { book_id: number; position: number; last_log_date: string }[]) => void;
   onCoverChange: (bookId: number, coverUrl: string | null) => void;
+  onBookChanged: (bookId: number, patch: Partial<CurrentBookForLog>) => void;
 }) {
   const today = todayLocalIso();
   const [selectedDate, setSelectedDate] = useState(today);
@@ -46,7 +49,7 @@ export function TonightTab({
     if (num < book.position) {
       setErrors((prev) => ({
         ...prev,
-        [book.book_id]: `Can't go backwards (currently ${formatPositionLabel(book.position, book.format_type, book.page_count)}).`,
+        [book.book_id]: `Can't go backwards (currently ${formatPositionLabel(book.position, book.format_type, book.page_count, book.audio_minutes)}).`,
       }));
       return;
     }
@@ -153,6 +156,7 @@ export function TonightTab({
           currentBooks={currentBooks}
           onBooksUpdated={onBooksUpdated}
           onCoverChange={onCoverChange}
+          onBookChanged={onBookChanged}
         />
       </div>
     );
@@ -180,7 +184,7 @@ export function TonightTab({
                   <p className="truncate font-semibold text-ink-warm">{book.title}</p>
                   <p className="truncate text-xs text-ink-warm-faint">
                     {FORMAT_LABELS[book.format_type ?? ""] ?? "Unknown format"} · Last:{" "}
-                    {formatPositionLabel(book.position, book.format_type, book.page_count)}
+                    {formatPositionLabel(book.position, book.format_type, book.page_count, book.audio_minutes)}
                   </p>
                 </div>
               </div>
@@ -191,17 +195,29 @@ export function TonightTab({
                 </p>
               ) : (
                 <>
-                  <label className="mb-1 block text-sm font-medium text-ink-warm" htmlFor={`pos-${book.book_id}`}>
-                    {positionQuestionLabel(book.format_type)}
-                  </label>
-                  <input
-                    id={`pos-${book.book_id}`}
-                    type="number"
-                    inputMode={positionInputMode(book.format_type)}
-                    value={inputs[book.book_id] ?? ""}
-                    onChange={(e) => handleChange(book, e.target.value)}
-                    className="w-full rounded-lg border border-gold bg-surface-1 px-4 py-3 text-center text-2xl text-ink-warm outline-none focus:ring-2 focus:ring-accent/40"
-                  />
+                  {book.format_type === "audio" ? (
+                    <AudioPositionInput
+                      book={book}
+                      id={`pos-${book.book_id}`}
+                      value={inputs[book.book_id] ?? ""}
+                      onChange={(v) => handleChange(book, v)}
+                      onBookChanged={onBookChanged}
+                    />
+                  ) : (
+                    <>
+                      <label className="mb-1 block text-sm font-medium text-ink-warm" htmlFor={`pos-${book.book_id}`}>
+                        {positionQuestionLabel(book.format_type)}
+                      </label>
+                      <input
+                        id={`pos-${book.book_id}`}
+                        type="number"
+                        inputMode={positionInputMode(book.format_type)}
+                        value={inputs[book.book_id] ?? ""}
+                        onChange={(e) => handleChange(book, e.target.value)}
+                        className="w-full rounded-lg border border-gold bg-surface-1 px-4 py-3 text-center text-2xl text-ink-warm outline-none focus:ring-2 focus:ring-accent/40"
+                      />
+                    </>
+                  )}
                   {errors[book.book_id] && (
                     <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors[book.book_id]}</p>
                   )}

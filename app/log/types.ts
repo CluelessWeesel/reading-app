@@ -5,6 +5,10 @@ export type CurrentBookForLog = {
   author: string | null;
   format_type: string | null;
   page_count: number | null;
+  // Audiobook length in minutes; with it the book logs by time unless
+  // log_by_percent was switched on for it.
+  audio_minutes: number | null;
+  log_by_percent: boolean;
   cover_url: string | null;
   date_started: string | null;
   last_log_date: string | null;

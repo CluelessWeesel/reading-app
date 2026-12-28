@@ -1,3 +1,5 @@
+import { formatMinutes, percentToMinutes } from "./audioLength";
+
 // Pure functions, no React/browser dependencies -- shared between the
 // client-side live-preview UI and the server-side API routes that do the
 // authoritative calculation, so the math can't drift between the two.
@@ -49,9 +51,14 @@ export function maxPosition(formatType: string | null, pageCount: number | null)
 export function formatPositionLabel(
   position: number,
   formatType: string | null,
-  pageCount: number | null
+  pageCount: number | null,
+  // An audiobook's length in minutes, if known -- adds the time alongside.
+  audioMinutes: number | null = null
 ): string {
-  if (formatType === "audio") return `${position}%`;
+  if (formatType === "audio") {
+    if (audioMinutes == null) return `${position}%`;
+    return `${position}% (${formatMinutes(percentToMinutes(position, audioMinutes))} of ${formatMinutes(audioMinutes)})`;
+  }
   if (pageCount != null) return `page ${position} of ${pageCount}`;
   return `page ${position}`;
 }

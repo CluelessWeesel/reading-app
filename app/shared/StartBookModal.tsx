@@ -8,6 +8,7 @@ import { BookCombobox } from "./BookCombobox";
 import { CatalogSearch, type CatalogBook } from "./CatalogSearch";
 import { CoverThumb } from "./CoverThumb";
 import { useAutoWordCount } from "./AutoWordsContext";
+import { AudioLengthField } from "./AudioLengthField";
 
 type TbrOption = {
   id: number;
@@ -17,6 +18,7 @@ type TbrOption = {
   cover_url: string | null;
   word_count: number | null;
   page_count: number | null;
+  audio_minutes?: number | null;
 };
 
 // Matches /api/books/picker's response shape -- used to search the
@@ -70,6 +72,8 @@ export function StartBookModal({
     initialTbrEntry?.page_count != null ? String(initialTbrEntry.page_count) : ""
   );
   const autoWords = useAutoWordCount(wordCount, setWordCount);
+  // Audiobooks only; a TBR entry's length comes across with it.
+  const [audioMinutes, setAudioMinutes] = useState<number | null>(initialTbrEntry?.audio_minutes ?? null);
 
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -95,6 +99,7 @@ export function StartBookModal({
     setWordCount(entry.word_count != null ? String(entry.word_count) : "");
     autoWords.reset(entry.word_count != null ? String(entry.word_count) : "");
     setPageCount(entry.page_count != null ? String(entry.page_count) : "");
+    setAudioMinutes(entry.audio_minutes ?? null);
   }
 
   function selectMatchedBook(book: LibraryOption) {
@@ -158,6 +163,7 @@ export function StartBookModal({
             word_count: wordCount.trim() ? Number(wordCount) : null,
             page_count: pageCount.trim() ? Number(pageCount) : null,
             date_started: todayLocalIso(),
+            audio_minutes: formatType === "audio" ? audioMinutes : null,
           }
         : newEntryMode === "search"
           ? {
@@ -173,6 +179,7 @@ export function StartBookModal({
               word_count: wordCount.trim() ? Number(wordCount) : null,
               page_count: pageCount.trim() ? Number(pageCount) : null,
               date_started: todayLocalIso(),
+              audio_minutes: formatType === "audio" ? audioMinutes : null,
             }
           : {
               source: "new",
@@ -182,6 +189,7 @@ export function StartBookModal({
               word_count: wordCount.trim() ? Number(wordCount) : null,
               page_count: pageCount.trim() ? Number(pageCount) : null,
               date_started: todayLocalIso(),
+              audio_minutes: formatType === "audio" ? audioMinutes : null,
             };
 
     try {
@@ -364,6 +372,10 @@ export function StartBookModal({
               ))}
             </select>
           </div>
+
+          {formatType === "audio" && (
+            <AudioLengthField key={selectedTbr?.id ?? "new"} id="start-audio-length" minutes={audioMinutes} onChange={setAudioMinutes} />
+          )}
 
           <div className="grid grid-cols-2 gap-4">
             <div>

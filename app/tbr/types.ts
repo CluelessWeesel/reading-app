@@ -5,6 +5,8 @@ export type TbrEntry = {
   owned_or_format: string | null;
   word_count: number | null;
   page_count: number | null;
+  // Audiobook length in minutes (migration 0049), carried to the book when started.
+  audio_minutes: number | null;
   subgenre: string | null;
   genre: string | null;
   cover_url: string | null;

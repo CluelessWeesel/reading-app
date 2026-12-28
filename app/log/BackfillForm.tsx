@@ -12,6 +12,7 @@ import {
   positionQuestionLabel,
 } from "../shared/positionMath";
 import { rangeStartFor } from "./logDateRange";
+import { AudioPositionInput } from "./AudioPositionInput";
 import type { CurrentBookForLog } from "./types";
 
 // The per-book entry form for a single target date -- shared by the
@@ -23,11 +24,13 @@ export function BackfillForm({
   currentBooks,
   onBooksUpdated,
   onCoverChange,
+  onBookChanged,
 }: {
   targetDate: string;
   currentBooks: CurrentBookForLog[];
   onBooksUpdated: (updates: { book_id: number; position: number; last_log_date: string }[]) => void;
   onCoverChange: (bookId: number, coverUrl: string | null) => void;
+  onBookChanged: (bookId: number, patch: Partial<CurrentBookForLog>) => void;
 }) {
   const [inputs, setInputs] = useState<Record<number, string>>({});
   const [spreadChoice, setSpreadChoice] = useState<Record<number, "even" | "single">>({});
@@ -52,7 +55,7 @@ export function BackfillForm({
     if (num < book.position) {
       setErrors((prev) => ({
         ...prev,
-        [book.book_id]: `Can't go backwards (currently ${formatPositionLabel(book.position, book.format_type, book.page_count)}).`,
+        [book.book_id]: `Can't go backwards (currently ${formatPositionLabel(book.position, book.format_type, book.page_count, book.audio_minutes)}).`,
       }));
       return;
     }
@@ -150,7 +153,7 @@ export function BackfillForm({
                 <p className="truncate font-semibold text-ink-warm">{book.title}</p>
                 <p className="truncate text-xs text-ink-warm-faint">
                   {FORMAT_LABELS[book.format_type ?? ""] ?? "Unknown format"} · Last:{" "}
-                  {formatPositionLabel(book.position, book.format_type, book.page_count)}
+                  {formatPositionLabel(book.position, book.format_type, book.page_count, book.audio_minutes)}
                   {book.last_log_date ? ` (${book.last_log_date})` : " (never logged)"}
                 </p>
               </div>
@@ -196,17 +199,30 @@ export function BackfillForm({
                   </div>
                 )}
 
-                <label className="mb-1 block text-sm font-medium text-ink-warm" htmlFor={`backfill-pos-${book.book_id}`}>
-                  {positionQuestionLabel(book.format_type)} (as of {targetDate})
-                </label>
-                <input
-                  id={`backfill-pos-${book.book_id}`}
-                  type="number"
-                  inputMode={positionInputMode(book.format_type)}
-                  value={inputs[book.book_id] ?? ""}
-                  onChange={(e) => handleChange(book, e.target.value)}
-                  className="w-full rounded-lg border border-gold bg-surface-1 px-4 py-3 text-center text-2xl text-ink-warm outline-none focus:ring-2 focus:ring-accent/40"
-                />
+                {book.format_type === "audio" ? (
+                  <AudioPositionInput
+                    book={book}
+                    id={`backfill-pos-${book.book_id}`}
+                    value={inputs[book.book_id] ?? ""}
+                    onChange={(v) => handleChange(book, v)}
+                    onBookChanged={onBookChanged}
+                    questionSuffix={` (as of ${targetDate})`}
+                  />
+                ) : (
+                  <>
+                    <label className="mb-1 block text-sm font-medium text-ink-warm" htmlFor={`backfill-pos-${book.book_id}`}>
+                      {positionQuestionLabel(book.format_type)} (as of {targetDate})
+                    </label>
+                    <input
+                      id={`backfill-pos-${book.book_id}`}
+                      type="number"
+                      inputMode={positionInputMode(book.format_type)}
+                      value={inputs[book.book_id] ?? ""}
+                      onChange={(e) => handleChange(book, e.target.value)}
+                      className="w-full rounded-lg border border-gold bg-surface-1 px-4 py-3 text-center text-2xl text-ink-warm outline-none focus:ring-2 focus:ring-accent/40"
+                    />
+                  </>
+                )}
                 {errors[book.book_id] && (
                   <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors[book.book_id]}</p>
                 )}

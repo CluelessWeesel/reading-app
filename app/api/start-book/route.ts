@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
-  const { source, tbrId, title, author, genre, subgenre, cover_url, series, series_number, format_type, word_count, page_count, date_started } =
+  const { source, tbrId, title, author, genre, subgenre, cover_url, series, series_number, format_type, word_count, page_count, date_started, audio_minutes } =
     body as Record<string, unknown>;
 
   if (typeof format_type !== "string" || !FORMAT_TYPES.has(format_type)) {
@@ -35,6 +35,9 @@ export async function POST(request: NextRequest) {
   }
   if (page_count != null && (!isFiniteNumber(page_count) || !Number.isInteger(page_count) || page_count <= 0)) {
     return NextResponse.json({ error: "Page count must be a positive whole number." }, { status: 400 });
+  }
+  if (audio_minutes != null && (!isFiniteNumber(audio_minutes) || !Number.isInteger(audio_minutes) || audio_minutes <= 0)) {
+    return NextResponse.json({ error: "Audiobook length must be a positive number of minutes." }, { status: 400 });
   }
   if (source !== "tbr" && source !== "new") {
     return NextResponse.json({ error: "source must be 'tbr' or 'new'." }, { status: 400 });
@@ -54,6 +57,8 @@ export async function POST(request: NextRequest) {
     let bookCoverUrl: string | null;
     let bookWordCount: number | null;
     let bookPageCount: number | null;
+    // Audiobooks only: typed here, else carried from the TBR entry.
+    let bookAudioMinutes: number | null = format_type === "audio" && audio_minutes != null ? (audio_minutes as number) : null;
     let tbrIdNum: number | null = null;
     // Only from the LibriDen-wide search (CatalogSearch); the TBR has no series.
     const bookSeries = source === "new" && typeof series === "string" && series.trim() ? series.trim() : null;
@@ -83,7 +88,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Invalid TBR id." }, { status: 400 });
       }
       const { rows } = await client.query(
-        `select title, author, genre, subgenre, cover_url, author_id, word_count, page_count,
+        `select title, author, genre, subgenre, cover_url, author_id, word_count, page_count, audio_minutes,
                 predicted_score::float8 as predicted_score, predicted_margin::float8 as predicted_margin,
                 to_char(predicted_at, 'YYYY-MM-DD"T"HH24:MI:SS') as predicted_at,
                 gateway_book_id, gateway_person, gateway_source, gateway_note,
@@ -102,6 +107,7 @@ export async function POST(request: NextRequest) {
       bookCoverUrl = rows[0].cover_url;
       bookWordCount = word_count != null ? (word_count as number) : rows[0].word_count;
       bookPageCount = page_count != null ? (page_count as number) : rows[0].page_count;
+      if (format_type === "audio") bookAudioMinutes ??= rows[0].audio_minutes;
       predictedScore = rows[0].predicted_score;
       predictedMargin = rows[0].predicted_margin;
       predictedAt = rows[0].predicted_at;
@@ -131,8 +137,8 @@ export async function POST(request: NextRequest) {
     bookCoverUrl ??= await findSharedCover(client, bookTitle, bookAuthor);
 
     const { rows: bookRows } = await client.query(
-      `insert into books (user_id, title, author, genre, subgenre, cover_url, author_id, format_type, word_count, page_count, status, date_started, reread, predicted_score, predicted_margin, predicted_at, gateway_book_id, gateway_person, gateway_source, gateway_note, gateway_checked_at, series, series_number)
-       values ($19, $1, $2, $3, $4, $5, $6, $7, $8, $9, 'reading', $10, false, $11, $12, $13, $14, $15, $16, $17, $18, $20, $21)
+      `insert into books (user_id, title, author, genre, subgenre, cover_url, author_id, format_type, word_count, page_count, status, date_started, reread, predicted_score, predicted_margin, predicted_at, gateway_book_id, gateway_person, gateway_source, gateway_note, gateway_checked_at, series, series_number, audio_minutes)
+       values ($19, $1, $2, $3, $4, $5, $6, $7, $8, $9, 'reading', $10, false, $11, $12, $13, $14, $15, $16, $17, $18, $20, $21, $22)
        returning book_id`,
       [
         bookTitle,
@@ -156,6 +162,7 @@ export async function POST(request: NextRequest) {
         user.id,
         bookSeries,
         bookSeriesNumber,
+        bookAudioMinutes,
       ]
     );
     const bookId = bookRows[0].book_id;

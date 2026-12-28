@@ -40,6 +40,10 @@ export function LogView({
     );
   }
 
+  function handleBookChanged(bookId: number, patch: Partial<CurrentBookForLog>) {
+    setCurrentBooks((prev) => prev.map((b) => (b.book_id === bookId ? { ...b, ...patch } : b)));
+  }
+
   function handlePositionUpdated(bookId: number, position: number) {
     setCurrentBooks((prev) => prev.map((b) => (b.book_id === bookId ? { ...b, position } : b)));
   }
@@ -70,6 +74,7 @@ export function LogView({
             currentBooks={currentBooks}
             onBooksUpdated={handleBooksUpdated}
             onCoverChange={handleCoverChange}
+            onBookChanged={handleBookChanged}
           />
         )}
         {tab === "backfill" && (
@@ -77,6 +82,7 @@ export function LogView({
             currentBooks={currentBooks}
             onBooksUpdated={handleBooksUpdated}
             onCoverChange={handleCoverChange}
+            onBookChanged={handleBookChanged}
           />
         )}
         {tab === "edit" && <EditTab initialRows={recentRows} onPositionUpdated={handlePositionUpdated} />}

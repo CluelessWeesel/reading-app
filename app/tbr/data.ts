@@ -6,7 +6,7 @@ import type { TbrEntry } from "./types";
 
 async function getEntries(userId: string): Promise<TbrEntry[]> {
   const { rows } = await pool.query<TbrEntry>(
-    `select t.id, t.title, t.author, t.owned_or_format, t.subgenre, t.genre, t.word_count, t.page_count, t.cover_url, t.owned,
+    `select t.id, t.title, t.author, t.owned_or_format, t.subgenre, t.genre, t.word_count, t.page_count, t.audio_minutes, t.cover_url, t.owned,
             t.library_uni, t.library_other,
             t.predicted_score::float8 as predicted_score, t.predicted_margin::float8 as predicted_margin,
             to_char(t.created_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at,

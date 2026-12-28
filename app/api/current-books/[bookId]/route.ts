@@ -10,7 +10,8 @@ function isFiniteNumber(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
 }
 
-// Update reading position and/or fix a mistaken format_type.
+// Update reading position and/or fix a mistaken format_type; the log page
+// also sets an audiobook's length and whether that book logs by percent.
 export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ bookId: string }> }
@@ -27,7 +28,7 @@ export async function PATCH(
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
-  const { position, format_type, date, dominant_color } = body as Record<string, unknown>;
+  const { position, format_type, date, dominant_color, log_by_percent, audio_minutes } = body as Record<string, unknown>;
 
   if (position !== undefined && (!isFiniteNumber(position) || position < 0)) {
     return NextResponse.json({ error: "Position must be a non-negative number." }, { status: 400 });
@@ -44,7 +45,24 @@ export async function PATCH(
     return NextResponse.json({ error: "dominant_color must be a #rrggbb hex string." }, { status: 400 });
   }
 
-  if (position === undefined && format_type === undefined && dominant_color === undefined) {
+  if (log_by_percent !== undefined && typeof log_by_percent !== "boolean") {
+    return NextResponse.json({ error: "log_by_percent must be true or false." }, { status: 400 });
+  }
+  if (
+    audio_minutes !== undefined &&
+    audio_minutes !== null &&
+    (!isFiniteNumber(audio_minutes) || !Number.isInteger(audio_minutes) || audio_minutes <= 0)
+  ) {
+    return NextResponse.json({ error: "Audiobook length must be a positive number of minutes." }, { status: 400 });
+  }
+
+  if (
+    position === undefined &&
+    format_type === undefined &&
+    dominant_color === undefined &&
+    log_by_percent === undefined &&
+    audio_minutes === undefined
+  ) {
     return NextResponse.json({ error: "Nothing to update." }, { status: 400 });
   }
 
@@ -114,10 +132,25 @@ export async function PATCH(
     ]);
   }
 
+  if (log_by_percent !== undefined) {
+    await pool.query(`update current_books set log_by_percent = $1 where book_id = $2 and user_id = $3`, [
+      log_by_percent,
+      bookIdNum,
+      user.id,
+    ]);
+  }
+  if (audio_minutes !== undefined) {
+    await pool.query(`update books set audio_minutes = $1 where book_id = $2 and user_id = $3`, [
+      audio_minutes,
+      bookIdNum,
+      user.id,
+    ]);
+  }
+
   const { rows } = await pool.query(
     `select
-       cb.book_id, cb.position::float8 as position, cb.dominant_color,
-       b.title, b.author, b.format_type, b.page_count,
+       cb.book_id, cb.position::float8 as position, cb.dominant_color, cb.log_by_percent,
+       b.title, b.author, b.format_type, b.page_count, b.audio_minutes,
        b.word_count::float8 as word_count, b.cover_url,
        to_char(b.date_started, 'YYYY-MM-DD') as date_started
      from current_books cb

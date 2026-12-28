@@ -7,6 +7,7 @@ import { GatewayPicker, type GatewayValue, type ResolvedGatewayBook } from "../s
 import type { TbrEntry } from "./types";
 import { useAutoWordCount } from "../shared/AutoWordsContext";
 import { CatalogSearch, type CatalogBook } from "../shared/CatalogSearch";
+import { AudioLengthField } from "../shared/AudioLengthField";
 
 function toGatewayValue(entry: TbrEntry | null): GatewayValue {
   return {
@@ -37,6 +38,7 @@ type FormState = {
   owned: "unsorted" | "owned" | "not_owned";
   library_uni: boolean;
   library_other: boolean;
+  audio_minutes: number | null;
 };
 
 function toFormState(entry: TbrEntry | null): FormState {
@@ -52,6 +54,7 @@ function toFormState(entry: TbrEntry | null): FormState {
       owned: "unsorted",
       library_uni: false,
       library_other: false,
+      audio_minutes: null,
     };
   }
   return {
@@ -65,6 +68,7 @@ function toFormState(entry: TbrEntry | null): FormState {
     owned: entry.owned == null ? "unsorted" : entry.owned ? "owned" : "not_owned",
     library_uni: entry.library_uni,
     library_other: entry.library_other,
+    audio_minutes: entry.audio_minutes ?? null,
   };
 }
 
@@ -160,6 +164,7 @@ export function TbrEntryModal({
       gateway_source: gateway.gateway_source.trim() || null,
       gateway_note: gateway.gateway_note.trim() || null,
       gateway_touched: gatewayTouched,
+      audio_minutes: form.audio_minutes,
     };
 
     try {
@@ -338,6 +343,14 @@ export function TbrEntryModal({
                 />
               </div>
             </div>
+
+            {/* The TBR has no format, so it's offered for any entry -- only filled in for audiobooks. */}
+            <AudioLengthField
+              id="tbr-audio-length"
+              label="Audiobook length (if listening)"
+              minutes={form.audio_minutes}
+              onChange={(m) => set("audio_minutes", m)}
+            />
 
             <div className="grid grid-cols-2 gap-4">
               <div>

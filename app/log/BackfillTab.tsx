@@ -9,10 +9,12 @@ export function BackfillTab({
   currentBooks,
   onBooksUpdated,
   onCoverChange,
+  onBookChanged,
 }: {
   currentBooks: CurrentBookForLog[];
   onBooksUpdated: (updates: { book_id: number; position: number; last_log_date: string }[]) => void;
   onCoverChange: (bookId: number, coverUrl: string | null) => void;
+  onBookChanged: (bookId: number, patch: Partial<CurrentBookForLog>) => void;
 }) {
   const yesterday = addIsoDays(todayLocalIso(), -1);
   const [targetDate, setTargetDate] = useState("");
@@ -40,6 +42,7 @@ export function BackfillTab({
           currentBooks={currentBooks}
           onBooksUpdated={onBooksUpdated}
           onCoverChange={onCoverChange}
+          onBookChanged={onBookChanged}
         />
       )}
     </div>

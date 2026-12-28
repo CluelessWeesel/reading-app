@@ -25,6 +25,8 @@ export type Book = {
   date_started: string | null;
   date_finished: string | null;
   isbn: string | null;
+  // Audiobook length in minutes, for logging by time (migration 0049).
+  audio_minutes: number | null;
   status: string | null;
   cover_url: string | null;
   review: string | null;

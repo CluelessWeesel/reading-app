@@ -11,6 +11,7 @@ import { EditGuardModal } from "./EditGuardModal";
 import { GatewayPicker, type GatewayValue, type ResolvedGatewayBook } from "./GatewayPicker";
 import type { Book } from "./bookTypes";
 import { useAutoWordCount } from "./AutoWordsContext";
+import { AudioLengthField } from "./AudioLengthField";
 
 function toGatewayValue(book: Book): GatewayValue {
   return {
@@ -49,6 +50,7 @@ type FormState = {
   date_started: string;
   date_finished: string;
   isbn: string;
+  audio_minutes: number | null;
   status: string;
   review: string;
   review_shared: boolean;
@@ -74,6 +76,7 @@ function toFormState(book: Book): FormState {
     date_started: book.date_started ?? "",
     date_finished: book.date_finished ?? "",
     isbn: book.isbn ?? "",
+    audio_minutes: book.audio_minutes ?? null,
     status: book.status ?? "",
     review: book.review ?? "",
     review_shared: book.review_shared ?? false,
@@ -222,6 +225,8 @@ export function EditBookModal({
       gateway_source: gateway.gateway_source.trim() || null,
       gateway_note: gateway.gateway_note.trim() || null,
       gateway_touched: gatewayTouched,
+      // Only sent for audiobooks; omitted keeps whatever length is saved.
+      ...(form.format_type === "audio" ? { audio_minutes: form.audio_minutes } : {}),
     };
   }
 
@@ -394,6 +399,10 @@ export function EditBookModal({
               </select>
             </div>
           </div>
+
+          {form.format_type === "audio" && (
+            <AudioLengthField id="field-audio-length" minutes={form.audio_minutes} onChange={(m) => set("audio_minutes", m)} />
+          )}
 
           <div>
             <label className={modalLabelClass()} htmlFor="field-subgenre">Subgenre</label>

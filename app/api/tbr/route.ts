@@ -14,7 +14,7 @@ export async function GET() {
   const { user, error } = await requireUser();
   if (error) return error;
   const { rows } = await pool.query(
-    `select id, title, author, owned_or_format, subgenre, genre, word_count, page_count, cover_url, owned,
+    `select id, title, author, owned_or_format, subgenre, genre, word_count, page_count, audio_minutes, cover_url, owned,
             to_char(created_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at
      from tbr
      where user_id = $1
@@ -48,6 +48,7 @@ export async function POST(request: NextRequest) {
     gateway_source,
     gateway_note,
     gateway_touched,
+    audio_minutes,
   } = body as Record<string, unknown>;
 
   if (typeof title !== "string" || !title.trim()) {
@@ -58,6 +59,9 @@ export async function POST(request: NextRequest) {
   }
   if (page_count != null && (!isFiniteNumber(page_count) || !Number.isInteger(page_count) || page_count < 0)) {
     return NextResponse.json({ error: "Page count must be a non-negative whole number." }, { status: 400 });
+  }
+  if (audio_minutes != null && (!isFiniteNumber(audio_minutes) || !Number.isInteger(audio_minutes) || audio_minutes <= 0)) {
+    return NextResponse.json({ error: "Audiobook length must be a positive number of minutes." }, { status: 400 });
   }
   if (genre != null && (typeof genre !== "string" || !genre.trim())) {
     return NextResponse.json({ error: "Genre must be a non-empty string, or omitted." }, { status: 400 });
@@ -116,12 +120,12 @@ export async function POST(request: NextRequest) {
     const { rows } = await pool.query(
       `insert into tbr as t (user_id, title, author, author_id, genre, subgenre, word_count, page_count, owned_or_format, owned,
          owned_added_at, unowned_added_at, gateway_book_id, gateway_person, gateway_source, gateway_note,
-         gateway_checked_at, library_uni, library_other, cover_url)
+         gateway_checked_at, library_uni, library_other, cover_url, audio_minutes)
        values ($17, $1, $2, $3, $4, $5, $6, $7, $8, $9,
          case when $9 = true then now() else null end,
          case when $9 = false then now() else null end,
-         $10, $11, $12, $13, case when $14 then now() else null end, $15, $16, $18)
-       returning t.id, t.title, t.author, t.genre, t.subgenre, t.word_count, t.page_count, t.owned_or_format,
+         $10, $11, $12, $13, case when $14 then now() else null end, $15, $16, $18, $19)
+       returning t.id, t.title, t.author, t.genre, t.subgenre, t.word_count, t.page_count, t.audio_minutes, t.owned_or_format,
          t.cover_url, t.owned, t.library_uni, t.library_other,
          to_char(t.created_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at,
          to_char(t.owned_added_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as owned_added_at,
@@ -150,6 +154,7 @@ export async function POST(request: NextRequest) {
         libraryOtherVal,
         user.id,
         coverVal,
+        audio_minutes ?? null,
       ]
     );
     return NextResponse.json(rows[0], { status: 201 });

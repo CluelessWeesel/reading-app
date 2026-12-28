@@ -8,6 +8,7 @@ import { FORMAT_LABELS } from "../formatLabels";
 import { todayLocalIso } from "../isoDate";
 import { CeremonyStepShell } from "./CeremonyStepShell";
 import { useAutoWordCount } from "../AutoWordsContext";
+import { AudioLengthField } from "../AudioLengthField";
 
 type FormState = {
   title: string;
@@ -25,6 +26,7 @@ type FormState = {
   date_started: string;
   date_finished: string;
   isbn: string;
+  audio_minutes: number | null;
 };
 
 function toFormState(book: Book): FormState {
@@ -44,6 +46,7 @@ function toFormState(book: Book): FormState {
     date_started: book.date_started ?? "",
     date_finished: book.date_finished ?? todayLocalIso(),
     isbn: book.isbn ?? "",
+    audio_minutes: book.audio_minutes ?? null,
   };
 }
 
@@ -134,6 +137,7 @@ export function ConfirmDetailsStep({
       isbn: form.isbn.trim() || null,
       status: book.status,
       review: book.review,
+      ...(form.format_type === "audio" ? { audio_minutes: form.audio_minutes } : {}),
     };
 
     try {
@@ -227,6 +231,9 @@ export function ConfirmDetailsStep({
             <input id="cf-isbn" className={fieldClass()} value={form.isbn} onChange={(e) => set("isbn", e.target.value)} />
           </div>
         </div>
+        {form.format_type === "audio" && (
+          <AudioLengthField id="cf-audio-length" minutes={form.audio_minutes} onChange={(m) => set("audio_minutes", m)} />
+        )}
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className={modalLabelClass()} htmlFor="cf-word-count">Word count</label>

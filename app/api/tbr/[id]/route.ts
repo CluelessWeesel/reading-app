@@ -40,6 +40,7 @@ export async function PATCH(
     gateway_source,
     gateway_note,
     gateway_touched,
+    audio_minutes,
   } = body as Record<string, unknown>;
 
   if (typeof title !== "string" || !title.trim()) {
@@ -50,6 +51,9 @@ export async function PATCH(
   }
   if (page_count != null && (!isFiniteNumber(page_count) || !Number.isInteger(page_count) || page_count < 0)) {
     return NextResponse.json({ error: "Page count must be a non-negative whole number." }, { status: 400 });
+  }
+  if (audio_minutes != null && (!isFiniteNumber(audio_minutes) || !Number.isInteger(audio_minutes) || audio_minutes <= 0)) {
+    return NextResponse.json({ error: "Audiobook length must be a positive number of minutes." }, { status: 400 });
   }
   if (genre != null && (typeof genre !== "string" || !genre.trim())) {
     return NextResponse.json({ error: "Genre must be a non-empty string, or omitted." }, { status: 400 });
@@ -130,9 +134,11 @@ export async function PATCH(
          unowned_added_at = case when $10 then now() else t.unowned_added_at end,
          gateway_book_id = $11, gateway_person = $12, gateway_source = $13, gateway_note = $14,
          gateway_checked_at = case when $15 then coalesce(t.gateway_checked_at, now()) else t.gateway_checked_at end,
-         library_uni = $16, library_other = $17, author_id = $18
+         library_uni = $16, library_other = $17, author_id = $18,
+         -- Omitted = keep what's saved.
+         audio_minutes = case when $21::boolean then $22::int else t.audio_minutes end
        where t.id = $19 and t.user_id = $20
-       returning t.id, t.title, t.author, t.genre, t.subgenre, t.word_count, t.page_count, t.owned_or_format,
+       returning t.id, t.title, t.author, t.genre, t.subgenre, t.word_count, t.page_count, t.audio_minutes, t.owned_or_format,
          t.cover_url, t.owned, t.library_uni, t.library_other,
          to_char(t.created_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as created_at,
          to_char(t.owned_added_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as owned_added_at,
@@ -163,6 +169,8 @@ export async function PATCH(
         authorIdVal,
         idNum,
         user.id,
+        "audio_minutes" in (body as object),
+        audio_minutes ?? null,
       ]
     );
 

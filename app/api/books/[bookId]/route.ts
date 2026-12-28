@@ -63,6 +63,7 @@ export async function PATCH(
     gateway_source,
     gateway_note,
     gateway_touched,
+    audio_minutes,
   } = body as Record<string, unknown>;
 
   if (typeof title !== "string" || !title.trim()) {
@@ -85,6 +86,9 @@ export async function PATCH(
   }
   if (page_count != null && (!isFiniteNumber(page_count) || !Number.isInteger(page_count) || page_count <= 0)) {
     return NextResponse.json({ error: "Page count must be a positive whole number." }, { status: 400 });
+  }
+  if (audio_minutes != null && (!isFiniteNumber(audio_minutes) || !Number.isInteger(audio_minutes) || audio_minutes <= 0)) {
+    return NextResponse.json({ error: "Audiobook length must be a positive number of minutes." }, { status: 400 });
   }
   if (series_number != null && !isFiniteNumber(series_number)) {
     return NextResponse.json({ error: "Series number must be a number." }, { status: 400 });
@@ -223,12 +227,14 @@ export async function PATCH(
          review_shared = case when $19::text is null then false else coalesce($29::boolean, b.review_shared) end,
          author_id = $21, gateway_book_id = $22, gateway_person = $23, gateway_source = $24,
          gateway_note = $25,
-         gateway_checked_at = case when $26 then coalesce(b.gateway_checked_at, now()) else b.gateway_checked_at end
+         gateway_checked_at = case when $26 then coalesce(b.gateway_checked_at, now()) else b.gateway_checked_at end,
+         -- Omitted = keep: most callers (score, review, gateway steps) don't send it.
+         audio_minutes = case when $30::boolean then $31::int else b.audio_minutes end
        where b.book_id = $27 and b.user_id = $28
        returning
          b.book_id, b.title, b.author, b.series, b.genre, b.subgenre, b.year_released, b.year_read,
          b.format_raw, b.format_type, b.page_count, b.narrator, b.reread, b.isbn, b.status, b.cover_url,
-         b.review, b.review_shared, b.legacy_notes,
+         b.review, b.review_shared, b.legacy_notes, b.audio_minutes,
          b.series_number::float8 as series_number,
          b.score::float8 as score,
          b.word_count::float8 as word_count,
@@ -271,6 +277,8 @@ export async function PATCH(
         bookIdNum,
         user.id,
         reviewSharedVal,
+        "audio_minutes" in (body as object),
+        audio_minutes ?? null,
       ]
     );
 
