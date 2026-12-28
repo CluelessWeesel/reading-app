@@ -15,6 +15,7 @@ import { titleSortKey } from "../shared/titleSortKey";
 import { authorSortKey } from "../shared/authorSortKey";
 import { daysBetweenInclusive } from "../shared/isoDate";
 import type { Book } from "../shared/bookTypes";
+import { useCloseOnScroll } from "../shared/useCloseOnScroll";
 import { useReadOnly } from "../shared/ReadOnlyContext";
 
 type SortDirection = "asc" | "desc";
@@ -302,6 +303,11 @@ export function LibraryView({
     series !== ALL ||
     indieOnly;
 
+  const activeFilterCount = [genre !== ALL, format !== ALL, yearRead !== ALL, yearPublished !== ALL, series !== ALL, indieOnly].filter(Boolean).length;
+  // Phone only: the filters sit behind a Filters toggle so the pinned bar stays one line.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  useCloseOnScroll(filtersOpen, setFiltersOpen);
+
   function clearFilters() {
     setGenre(ALL);
     setFormat(ALL);
@@ -426,8 +432,18 @@ export function LibraryView({
 
         <CurrentlyReadingPanel />
 
-        <div className="surface-flat sticky top-0 z-10 -mx-4 mb-8 rounded-none px-4 py-4 backdrop-blur sm:mx-0 sm:rounded-xl">
-          <div className="flex flex-wrap items-end gap-4">
+        <div className="surface-flat sticky top-0 z-10 -mx-4 mb-8 rounded-none px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-xl sm:py-4">
+          <button
+              type="button"
+              onClick={() => setFiltersOpen((o) => !o)}
+              aria-expanded={filtersOpen}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-sm shadow-sm transition sm:hidden ${
+                activeFilterCount > 0 ? "border-accent bg-accent/10 text-ink-warm" : "border-gold bg-surface-1 text-ink-warm"
+              }`}
+            >
+              {filtersOpen ? "Done" : `☰ Filters${activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}`}
+            </button>
+          <div className={`${filtersOpen ? "mt-3 flex max-h-[60vh] overflow-y-auto" : "hidden"} flex-wrap items-end gap-4 sm:mt-0 sm:flex sm:max-h-none sm:overflow-visible`}>
             <div className="flex flex-col gap-1">
               <label className={labelClass()} htmlFor="filter-genre">
                 Genre

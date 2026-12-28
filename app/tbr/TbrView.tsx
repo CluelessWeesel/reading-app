@@ -16,6 +16,7 @@ import { TbrEntryModal } from "./TbrEntryModal";
 import { TbrStatsPanel } from "./TbrStatsPanel";
 import type { ResolvedPrediction } from "./tbrPredictionMath";
 import type { TbrEntry } from "./types";
+import { useCloseOnScroll } from "../shared/useCloseOnScroll";
 import { useReadOnly } from "../shared/ReadOnlyContext";
 
 // Relative time ("3 minutes ago") depends on Date.now() at render time, which
@@ -296,6 +297,18 @@ export function TbrView({
     libraryUniFilter ||
     libraryOtherFilter;
 
+  const activeFilterCount = [
+    genreFilter !== ALL,
+    subgenreFilter !== ALL,
+    formatFilter !== ALL,
+    lengthFilter !== ALL,
+    libraryUniFilter,
+    libraryOtherFilter,
+  ].filter(Boolean).length;
+  // Phone only: everything but search sits behind a Filters toggle so the pinned bar stays one line.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  useCloseOnScroll(filtersOpen, setFiltersOpen);
+
   function clearFilters() {
     setSearch("");
     setGenreFilter(ALL);
@@ -442,10 +455,10 @@ export function TbrView({
           </button>
         )}
 
-        <div className="surface-flat sticky top-0 z-10 -mx-4 mb-8 rounded-none px-4 py-4 backdrop-blur sm:mx-0 sm:rounded-xl">
-          <div className="flex flex-wrap items-end gap-4">
-            <div className="flex flex-col gap-1">
-              <label className={labelClass()} htmlFor="tbr-search">
+        <div className="surface-flat sticky top-0 z-10 -mx-4 mb-8 rounded-none px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-xl sm:py-4">
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+            <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-none">
+              <label className={`${labelClass()} max-sm:sr-only`} htmlFor="tbr-search">
                 Search
               </label>
               <input
@@ -454,10 +467,22 @@ export function TbrView({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search title or author..."
-                className={selectClass()}
+                className={`${selectClass()} w-full sm:w-auto`}
               />
             </div>
 
+            <button
+              type="button"
+              onClick={() => setFiltersOpen((o) => !o)}
+              aria-expanded={filtersOpen}
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-sm shadow-sm transition sm:hidden ${
+                activeFilterCount > 0 ? "border-accent bg-accent/10 text-ink-warm" : "border-gold bg-surface-1 text-ink-warm"
+              }`}
+            >
+              {filtersOpen ? "Done" : `☰ Filters${activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}`}
+            </button>
+
+            <div className={`${filtersOpen ? "flex" : "hidden"} max-h-[60vh] w-full flex-wrap items-end gap-4 overflow-y-auto sm:contents`}>
             <div className="flex flex-col gap-1">
               <label className={labelClass()} htmlFor="tbr-sort-by">
                 Sort by
@@ -587,6 +612,7 @@ export function TbrView({
                 Clear filters
               </button>
             )}
+            </div>
           </div>
         </div>
 
