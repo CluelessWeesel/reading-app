@@ -53,13 +53,37 @@ export function creditedAuthorId(row: WeeselRow, categoryName: string): number |
 }
 
 // Best Narration is the one category credited to a narrator, not an
-// author -- this resolves their real id via the narrators table (see
-// getWeeselRows), so their wins can link to their own /narrators page
-// instead of an author-table name collision (or nothing at all). Null for
-// every other category.
+// author -- each narrator named (a cast is comma-separated) resolved to
+// their real id via the narrators table (see getWeeselRows), so their wins
+// link to their own /narrators page. "Full cast" isn't a person.
+export function creditedNarrators(row: WeeselRow, categoryName: string): { name: string; narratorId?: number }[] {
+  if (categoryName !== "Best Narration" || !row.author_or_narrator) return [];
+  return row.author_or_narrator
+    .split(",")
+    .map((name, i) => ({ name: name.trim(), narratorId: row.narrator_ids?.[i] ?? undefined }))
+    .filter((n) => n.name && n.name.toLowerCase() !== "full cast");
+}
+
+// The link for a row shown as one line (the year pages): a lone narrator's
+// page; a cast stays unlinked rather than crediting whoever's named first.
 export function creditedNarratorId(row: WeeselRow, categoryName: string): number | null {
-  if (categoryName !== "Best Narration") return null;
-  return row.author_or_narrator_narrator_id ?? null;
+  const narrators = creditedNarrators(row, categoryName);
+  return narrators.length === 1 ? (narrators[0].narratorId ?? null) : null;
+}
+
+// Everyone a row credits on the person leaderboards: each narrator of a
+// cast separately for Best Narration, otherwise the one credited author.
+export function creditedEntities(
+  row: WeeselRow,
+  categoryName: string
+): { name: string; authorId?: number; narratorId?: number }[] {
+  if (categoryName === "Best Narration") {
+    const narrators = creditedNarrators(row, categoryName);
+    if (narrators.length > 0) return narrators;
+  }
+  const name = creditedAuthorName(row, categoryName);
+  if (!name) return [];
+  return [{ name, authorId: creditedAuthorId(row, categoryName) ?? undefined }];
 }
 
 export function categoryNameOf(row: WeeselRow, categoriesById: Map<number, WeeselCategory>): string {
@@ -83,14 +107,11 @@ export function computeAuthorCrowns(rows: WeeselRow[], categoriesById: Map<numbe
   const byAuthor = new Map<string, { count: number; authorId?: number; narratorId?: number }>();
   for (const r of rows) {
     if (r.result !== "winner") continue;
-    const categoryName = categoryNameOf(r, categoriesById);
-    const name = creditedAuthorName(r, categoryName);
-    if (!name) continue;
-    const authorId = creditedAuthorId(r, categoryName) ?? undefined;
-    const narratorId = creditedNarratorId(r, categoryName) ?? undefined;
-    const existing = byAuthor.get(name);
-    if (existing) existing.count++;
-    else byAuthor.set(name, { count: 1, authorId, narratorId });
+    for (const { name, authorId, narratorId } of creditedEntities(r, categoryNameOf(r, categoriesById))) {
+      const existing = byAuthor.get(name);
+      if (existing) existing.count++;
+      else byAuthor.set(name, { count: 1, authorId, narratorId });
+    }
   }
   return Array.from(byAuthor.entries())
     .map(([name, v]) => ({ label: name, count: v.count, authorId: v.authorId, narratorId: v.narratorId }))
@@ -106,14 +127,11 @@ export function computeAuthorNominations(
 ): CrownEntry[] {
   const byAuthor = new Map<string, { count: number; authorId?: number; narratorId?: number }>();
   for (const r of rows) {
-    const categoryName = categoryNameOf(r, categoriesById);
-    const name = creditedAuthorName(r, categoryName);
-    if (!name) continue;
-    const authorId = creditedAuthorId(r, categoryName) ?? undefined;
-    const narratorId = creditedNarratorId(r, categoryName) ?? undefined;
-    const existing = byAuthor.get(name);
-    if (existing) existing.count++;
-    else byAuthor.set(name, { count: 1, authorId, narratorId });
+    for (const { name, authorId, narratorId } of creditedEntities(r, categoryNameOf(r, categoriesById))) {
+      const existing = byAuthor.get(name);
+      if (existing) existing.count++;
+      else byAuthor.set(name, { count: 1, authorId, narratorId });
+    }
   }
   return Array.from(byAuthor.entries())
     .map(([name, v]) => ({ label: name, count: v.count, authorId: v.authorId, narratorId: v.narratorId }))
@@ -144,16 +162,13 @@ export function computeMostNominatedWithoutWin(
       }
     }
 
-    const authorName = creditedAuthorName(r, categoryName);
-    if (authorName) {
-      const authorId = creditedAuthorId(r, categoryName) ?? undefined;
-      const narratorId = creditedNarratorId(r, categoryName) ?? undefined;
-      const existing = authorNoms.get(authorName);
+    for (const { name, authorId, narratorId } of creditedEntities(r, categoryName)) {
+      const existing = authorNoms.get(name);
       if (existing) {
         existing.count++;
         if (isWin) existing.wins++;
       } else {
-        authorNoms.set(authorName, { count: 1, wins: isWin ? 1 : 0, authorId, narratorId });
+        authorNoms.set(name, { count: 1, wins: isWin ? 1 : 0, authorId, narratorId });
       }
     }
   }

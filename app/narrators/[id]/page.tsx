@@ -4,7 +4,7 @@ import { pool } from "@/lib/db";
 import { requireUserId } from "@/lib/auth";
 import { fraunces } from "@/app/shared/fonts";
 import { getCategories, getWeeselRows } from "@/app/weesels/data";
-import { categoryNameOf, creditedNarratorId } from "@/app/weesels/weeselMath";
+import { categoryNameOf, creditedNarrators } from "@/app/weesels/weeselMath";
 import { todayLocalIso } from "@/app/shared/isoDate";
 import { Bookshelf } from "@/app/authors/[id]/Bookshelf";
 import { MinisRow } from "@/app/authors/[id]/MinisRow";
@@ -76,13 +76,13 @@ async function getPromptAnswers(bookIds: number[]): Promise<PromptAnswer[]> {
 }
 
 // Only Best Narration is ever narrator-credited (see weeselMath.ts's
-// creditedNarratorId) -- every other category stays author-credited, so
+// creditedNarrators; each of a cast counts) -- every other category stays author-credited, so
 // this naturally only ever surfaces Best Narration honours for a narrator.
 async function getWeesels(userId: string, narratorId: number): Promise<WeeselRow[]> {
   const [rows, categories] = await Promise.all([getWeeselRows(userId), getCategories()]);
   const categoriesById = new Map(categories.map((c) => [c.id, c]));
   return rows
-    .filter((r) => creditedNarratorId(r, categoryNameOf(r, categoriesById)) === narratorId)
+    .filter((r) => creditedNarrators(r, categoryNameOf(r, categoriesById)).some((n) => n.narratorId === narratorId))
     .map((r) => ({ year: r.year, category: categoryNameOf(r, categoriesById), result: r.result }));
 }
 

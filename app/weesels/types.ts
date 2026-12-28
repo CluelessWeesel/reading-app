@@ -29,11 +29,11 @@ export type WeeselRow = {
   nominee_author_id: number | null;
   author_or_narrator_author_id: number | null;
   // Best Narration's real crediting -- author_or_narrator holds the
-  // narrator's name for that category, and this resolves it against the
-  // narrators table (not authors) so their wins link to their own page
-  // instead of staying unlinked or accidentally matching an author of the
-  // same name. See weeselMath.ts's creditedNarratorId.
-  author_or_narrator_narrator_id: number | null;
+  // narrator name(s) for that category, comma-separated for a cast, and
+  // this resolves each against the narrators table (not authors), in the
+  // same order, so every narrator's wins link to their own /narrators page.
+  // See weeselMath.ts's creditedEntities.
+  narrator_ids: (number | null)[] | null;
 };
 
 export type CrownEntry = { label: string; count: number; bookId?: number; authorId?: number; narratorId?: number };

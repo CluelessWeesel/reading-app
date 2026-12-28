@@ -73,7 +73,10 @@ export async function getWeeselRows(userId: string): Promise<WeeselRow[]> {
             b.title as book_title, b.cover_url, b.author as book_author, b.author_id::int as book_author_id,
             b.genre as book_genre, b.format_type as book_format_type,
             a2.id::int as nominee_author_id, a3.id::int as author_or_narrator_author_id,
-            n.id::int as author_or_narrator_narrator_id,
+            -- One per comma-separated name in author_or_narrator, same order
+            -- (null where no narrator matches) -- a cast shares the credit.
+            (select array_agg((select n.id::int from narrators n where lower(n.name) = lower(trim(x.name)) limit 1) order by x.ord)
+             from unnest(string_to_array(w.author_or_narrator, ',')) with ordinality as x(name, ord)) as narrator_ids,
             -- No book (Author of the Year, Best Series...): the genres of the
             -- books behind it, for the leaderboard's genre filter -- the
             -- series' books, else the author's books that year, else ever.
@@ -90,7 +93,6 @@ export async function getWeeselRows(userId: string): Promise<WeeselRow[]> {
      left join books b on b.book_id = w.book_id
      left join authors a2 on a2.name = w.nominee
      left join authors a3 on a3.name = w.author_or_narrator
-     left join narrators n on n.name = w.author_or_narrator
      where w.user_id = $1
      order by w.year asc, w.id asc`,
     [userId]
