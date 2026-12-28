@@ -20,7 +20,11 @@ const LOCKED_ROOTS_KEY = "arrange-tree:locked-roots";
 const OPEN_BOOK_ON_TAP = false;
 // Zoom button steps; pinch / ctrl-wheel zooms
 // continuously between the two ends.
-const ZOOM_STEPS = [0.2, 0.35, 0.6, 0.8, 1, 1.25, 1.5, 2, 2.5];
+// The board opens at BASE_ZOOM, which the zoom label calls 100% -- the
+// old 35%, the level it was actually used at. Steps are relative to it
+// (50% to 700%, i.e. the old 17.5% to 245%).
+const BASE_ZOOM = 0.35;
+const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4, 5, 7].map((s) => s * BASE_ZOOM);
 const MIN_ZOOM = ZOOM_STEPS[0];
 const MAX_ZOOM = ZOOM_STEPS[ZOOM_STEPS.length - 1];
 
@@ -330,10 +334,10 @@ export function ArrangeTree({
   // by it), not a CSS transform, so covers and lines stay crisp.
   // Everything stored (x, y, edge control offsets) stays in zoom=1 world
   // units, so pointer deltas are divided by zoom before they're saved.
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(BASE_ZOOM);
   // Mirrors `zoom` synchronously so several wheel events landing before
   // the next render compound instead of all starting from the same value.
-  const zoomRef = useRef(1);
+  const zoomRef = useRef(BASE_ZOOM);
   const pendingAnchorRef = useRef<ZoomAnchor | null>(null);
   const width = worldWidth * zoom;
   const height = worldHeight * zoom;
@@ -692,11 +696,11 @@ export function ArrangeTree({
           </button>
           <button
             type="button"
-            onClick={() => zoomTo(1)}
+            onClick={() => zoomTo(BASE_ZOOM)}
             title="Reset to 100%"
             className="w-10 rounded-full text-center text-xs tabular-nums text-ink-warm-muted transition hover:text-ink-warm"
           >
-            {Math.round(zoom * 100)}%
+            {Math.round((zoom / BASE_ZOOM) * 100)}%
           </button>
           <button
             type="button"
