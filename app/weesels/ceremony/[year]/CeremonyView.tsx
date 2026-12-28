@@ -67,7 +67,11 @@ export function CeremonyView({
     );
   }
 
-  if (runningCategories.length === 0 || ceremonyComplete) {
+  // A category stays on screen after its reveal (viewCategoryId is pinned to
+  // it) so its citation can be written; Next then moves on, and past the last
+  // one it unpins to reach the closing summary.
+  const viewingPinned = viewCategoryId != null && runningCategories.some((c) => c.category.id === viewCategoryId);
+  if (runningCategories.length === 0 || (ceremonyComplete && !viewingPinned)) {
     return <ClosingSummary year={year} runningCategories={runningCategories} onSealed={refresh} />;
   }
 
@@ -76,15 +80,16 @@ export function CeremonyView({
 
   return (
     <RevealStage
+      key={current.category.id}
       year={year}
       data={current}
       progress={{ revealed: revealedCount, total: runningCategories.length }}
       canGoBack={activeIndex > 0}
-      canGoForward={activeIndex < naturalIndex}
+      canGoForward={activeIndex < naturalIndex || ceremonyComplete}
       onBack={() => setViewCategoryId(runningCategories[activeIndex - 1]?.category.id ?? null)}
       onForward={() => setViewCategoryId(runningCategories[activeIndex + 1]?.category.id ?? null)}
       onChanged={() => {
-        setViewCategoryId(null);
+        setViewCategoryId(current.category.id);
         refresh();
       }}
     />
