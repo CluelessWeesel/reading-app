@@ -21,6 +21,8 @@ export type WeeselRow = {
   book_author: string | null;
   book_author_id: number | null;
   book_genre: string | null;
+  // Rows with no book: genres of the series'/author's books (data.ts).
+  inferred_genres: string[] | null;
   book_format_type: string | null;
   // Fallback author-id resolution for categories with no book_id -- see
   // weeselMath.ts's creditedAuthorId.

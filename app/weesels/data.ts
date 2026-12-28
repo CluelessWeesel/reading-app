@@ -73,7 +73,19 @@ export async function getWeeselRows(userId: string): Promise<WeeselRow[]> {
             b.title as book_title, b.cover_url, b.author as book_author, b.author_id::int as book_author_id,
             b.genre as book_genre, b.format_type as book_format_type,
             a2.id::int as nominee_author_id, a3.id::int as author_or_narrator_author_id,
-            n.id::int as author_or_narrator_narrator_id
+            n.id::int as author_or_narrator_narrator_id,
+            -- No book (Author of the Year, Best Series...): the genres of the
+            -- books behind it, for the leaderboard's genre filter -- the
+            -- series' books, else the author's books that year, else ever.
+            case when w.book_id is null then coalesce(
+              (select array_agg(distinct b2.genre) from books b2
+               where b2.user_id = w.user_id and b2.genre is not null and lower(b2.series) = lower(w.nominee)),
+              (select array_agg(distinct b2.genre) from books b2
+               where b2.user_id = w.user_id and b2.genre is not null and b2.author_id = coalesce(a2.id, a3.id)
+                 and extract(year from b2.date_finished)::int = w.year),
+              (select array_agg(distinct b2.genre) from books b2
+               where b2.user_id = w.user_id and b2.genre is not null and b2.author_id = coalesce(a2.id, a3.id))
+            ) end as inferred_genres
      from weesels w
      left join books b on b.book_id = w.book_id
      left join authors a2 on a2.name = w.nominee

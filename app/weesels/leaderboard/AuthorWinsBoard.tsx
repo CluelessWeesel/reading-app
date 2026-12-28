@@ -108,6 +108,12 @@ function AuthorRankedTable({
   );
 }
 
+// A book award has its book's genre; an author or series award has the
+// genres of the books behind it.
+function rowGenres(r: WeeselRow): string[] {
+  return r.book_genre != null ? [r.book_genre] : (r.inferred_genres ?? []);
+}
+
 export function AuthorWinsBoard({
   rows,
   categories,
@@ -122,10 +128,7 @@ export function AuthorWinsBoard({
   const { awardsName } = useNames();
   const categoriesById = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
   const years = useMemo(() => Array.from(new Set(rows.map((r) => r.year))).sort((a, b) => a - b), [rows]);
-  const genres = useMemo(
-    () => Array.from(new Set(rows.map((r) => r.book_genre).filter((g): g is string => g != null))).sort(),
-    [rows]
-  );
+  const genres = useMemo(() => Array.from(new Set(rows.flatMap(rowGenres))).sort(), [rows]);
 
   const [yearFilter, setYearFilter] = useState<"all" | number>("all");
   const [activeCategoryIds, setActiveCategoryIds] = useState<Set<number>>(() => new Set(categories.map((c) => c.id)));
@@ -133,17 +136,16 @@ export function AuthorWinsBoard({
   const [activeFormats, setActiveFormats] = useState<Set<string>>(() => new Set(FORMATS));
 
   const filteredRows = useMemo(() => {
-    // Genre/format only meaningfully exist for book-linked categories --
-    // narrowing either filter away from "everything selected" excludes rows
-    // with no book (Author of the Year, etc.), but the default, nothing-
-    // deliberately-filtered state must still count every win/nom regardless
-    // of whether it has a genre/format to check against.
+    // Format only meaningfully exists for book-linked categories -- narrowing
+    // it excludes rows with no book (Author of the Year, etc.). Genre reaches
+    // those rows through the books behind them (rowGenres). The default,
+    // nothing-deliberately-filtered state still counts every win/nom.
     const genresNarrowed = activeGenres.size < genres.length;
     const formatsNarrowed = activeFormats.size < FORMATS.length;
     return rows.filter((r) => {
       if (yearFilter !== "all" && r.year !== yearFilter) return false;
       if (r.category_id == null || !activeCategoryIds.has(r.category_id)) return false;
-      if (genresNarrowed && (r.book_genre == null || !activeGenres.has(r.book_genre))) return false;
+      if (genresNarrowed && !rowGenres(r).some((g) => activeGenres.has(g))) return false;
       if (formatsNarrowed && (r.book_format_type == null || !activeFormats.has(r.book_format_type))) return false;
       return true;
     });
