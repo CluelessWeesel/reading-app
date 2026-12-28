@@ -6,7 +6,7 @@ import { PreflightBoard } from "./PreflightBoard";
 import { RevealStage } from "./RevealStage";
 import { ClosingSummary } from "./ClosingSummary";
 import type { WeeselCategory } from "../../types";
-import type { AuthorOption, CategoryStatus, EligibleCandidate, WatchedSuggestion, YearFinishedBook } from "../types";
+import type { AuthorOption, CategoryStatus, EligibleCandidate, WatchedSuggestion, YearFinishedBook, YearStanding } from "../types";
 
 export type CeremonyCategoryData = {
   category: WeeselCategory;
@@ -22,12 +22,14 @@ export function CeremonyView({
   yearBooks,
   allAuthors,
   seriesReadThisYear,
+  standings,
 }: {
   year: number;
   categoryData: CeremonyCategoryData[];
   yearBooks: YearFinishedBook[];
   allAuthors: AuthorOption[];
   seriesReadThisYear: string[];
+  standings: YearStanding[];
 }) {
   const router = useRouter();
   const [viewCategoryId, setViewCategoryId] = useState<number | null>(null);
@@ -72,7 +74,15 @@ export function CeremonyView({
   // one it unpins to reach the closing summary.
   const viewingPinned = viewCategoryId != null && runningCategories.some((c) => c.category.id === viewCategoryId);
   if (runningCategories.length === 0 || (ceremonyComplete && !viewingPinned)) {
-    return <ClosingSummary year={year} runningCategories={runningCategories} onSealed={refresh} />;
+    return (
+      <ClosingSummary
+        year={year}
+        runningCategories={runningCategories}
+        yearBooks={yearBooks}
+        standings={standings}
+        onSealed={refresh}
+      />
+    );
   }
 
   const current = runningCategories[activeIndex];

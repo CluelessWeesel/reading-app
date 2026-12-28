@@ -8,6 +8,7 @@ import {
   getSeriesReadThisYear,
   getWatchlistByCategory,
   getYearFinishedBooks,
+  getYearStandings,
 } from "../data";
 import { computeCategoryPool, isManualPickCategory } from "../eligibility";
 import { CeremonyView } from "./CeremonyView";
@@ -24,7 +25,7 @@ export default async function CeremonyPage({ params }: { params: Promise<{ year:
   const sealedYears = await getSealedYears(userId);
   if (sealedYears.has(year)) redirect(`/weesels/${year}`);
 
-  const [categories, yearBooks, authorsFirstReadThisYear, allAuthors, watchlistByCategory, seriesReadThisYear] =
+  const [categories, yearBooks, authorsFirstReadThisYear, allAuthors, watchlistByCategory, seriesReadThisYear, standings] =
     await Promise.all([
       getCategories(),
       getYearFinishedBooks(userId, year),
@@ -32,6 +33,7 @@ export default async function CeremonyPage({ params }: { params: Promise<{ year:
       getAllAuthors(userId),
       getWatchlistByCategory(userId, year),
       getSeriesReadThisYear(userId, year),
+      getYearStandings(userId, year),
     ]);
   // The ceremony runs in ascending prestige -- Best Narration (prestige_order
   // 11) first, Author of the Year (prestige_order 1) last -- the opposite of
@@ -64,6 +66,7 @@ export default async function CeremonyPage({ params }: { params: Promise<{ year:
       yearBooks={yearBooks}
       allAuthors={allAuthors}
       seriesReadThisYear={seriesReadThisYear}
+      standings={standings}
     />
   );
 }

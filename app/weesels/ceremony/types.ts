@@ -79,3 +79,11 @@ export type ConfirmedNominee = {
   coverUrl: string | null;
   photoUrl: string | null;
 };
+
+// A finished book's standing in its year: score and place in that year's
+// ranking (null when unranked) -- for the closing summary's facts.
+export type YearStanding = {
+  book_id: number;
+  score: number | null;
+  rank: number | null;
+};

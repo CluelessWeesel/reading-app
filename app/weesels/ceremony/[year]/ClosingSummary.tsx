@@ -1,26 +1,47 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { CoverThumb } from "../../../shared/CoverThumb";
 import { AuthorPhoto } from "../../../authors/AuthorPhoto";
 import { fraunces } from "../../../shared/fonts";
 import type { CeremonyCategoryData } from "./CeremonyView";
 import { useNames } from "@/app/shared/NamesContext";
+import { computeClosingFacts } from "../closingFacts";
+import type { YearFinishedBook, YearStanding } from "../types";
 
 export function ClosingSummary({
   year,
   runningCategories,
+  yearBooks,
+  standings,
   onSealed,
 }: {
   year: number;
   runningCategories: CeremonyCategoryData[];
+  yearBooks: YearFinishedBook[];
+  standings: YearStanding[];
   onSealed: () => void;
 }) {
   const { awardsName } = useNames();
   const [confirming, setConfirming] = useState(false);
   const [sealing, setSealing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const facts = useMemo(
+    () =>
+      computeClosingFacts(
+        year,
+        runningCategories.map((c) => ({
+          categoryName: c.category.name,
+          nominees: c.status.state === "confirmed-running" || c.status.state === "revealed" ? c.status.nominees : [],
+          winner: c.status.state === "revealed" ? c.status.winner : null,
+        })),
+        yearBooks,
+        standings
+      ),
+    [year, runningCategories, yearBooks, standings]
+  );
 
   async function handleSeal() {
     setSealing(true);
@@ -78,6 +99,19 @@ export function ClosingSummary({
               );
             })}
           </div>
+        )}
+
+        {facts.length > 0 && (
+          <section className="mt-8 rounded-xl border border-gold bg-surface-1 p-4">
+            <p className="mb-2 text-[10px] font-medium uppercase tracking-[0.2em] text-ink-warm-faint">By the numbers</p>
+            <ul className="space-y-2">
+              {facts.map((f) => (
+                <li key={f.text} className="text-sm text-ink-warm">
+                  {f.text}
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
 
         <div className="mt-8 flex flex-col items-center gap-3">

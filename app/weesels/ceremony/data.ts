@@ -1,6 +1,6 @@
 import { pool } from "@/lib/db";
 import type { WeeselCategory } from "../types";
-import type { AuthorOption, CategoryStatus, ConfirmedNominee, WatchedSuggestion, YearFinishedBook } from "./types";
+import type { AuthorOption, CategoryStatus, ConfirmedNominee, WatchedSuggestion, YearFinishedBook, YearStanding } from "./types";
 
 // Every function here reads one user's own books/awards -- the ceremony is
 // a personal one.
@@ -13,6 +13,17 @@ export async function getYearFinishedBooks(userId: string, year: number): Promis
      left join authors a on a.id = b.author_id
      where b.user_id = $2 and b.date_finished is not null and extract(year from b.date_finished)::int = $1
      order by b.date_finished asc`,
+    [year, userId]
+  );
+  return rows;
+}
+
+export async function getYearStandings(userId: string, year: number): Promise<YearStanding[]> {
+  const { rows } = await pool.query<YearStanding>(
+    `select b.book_id, b.score::float8 as score, r.rank
+     from books b
+     left join book_rankings r on r.book_id = b.book_id and r.user_id = b.user_id and r.year = $1
+     where b.user_id = $2 and b.date_finished is not null and extract(year from b.date_finished)::int = $1`,
     [year, userId]
   );
   return rows;
