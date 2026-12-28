@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { getNames } from "@/lib/names";
 import { getSharedSections } from "@/lib/sharing";
+import { getDefaultViews } from "@/lib/defaultViews";
 import { AccountView } from "./AccountView";
 
 export default async function AccountPage() {
@@ -15,6 +16,7 @@ export default async function AccountPage() {
           handle={user.handle ?? ""}
           isAdmin={user.isAdmin}
           sharedSections={[...(await getSharedSections(user.id))]}
+          defaultViews={await getDefaultViews(user.id)}
         />
       </div>
     </div>

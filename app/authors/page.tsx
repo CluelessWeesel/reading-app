@@ -1,5 +1,6 @@
 import { pool } from "@/lib/db";
 import { requireUserId } from "@/lib/auth";
+import { getDefaultView } from "@/lib/defaultViews";
 import { AuthorsView } from "./AuthorsView";
 import type { AuthorSummary } from "./types";
 
@@ -28,6 +29,7 @@ async function getAuthors(userId: string): Promise<AuthorSummary[]> {
 }
 
 export default async function AuthorsPage() {
-  const authors = await getAuthors(await requireUserId());
-  return <AuthorsView authors={authors} />;
+  const userId = await requireUserId();
+  const [authors, initialView] = await Promise.all([getAuthors(userId), getDefaultView(userId, "authors")]);
+  return <AuthorsView authors={authors} initialView={initialView} />;
 }

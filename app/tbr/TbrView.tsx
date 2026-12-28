@@ -16,6 +16,7 @@ import { TbrEntryModal } from "./TbrEntryModal";
 import { TbrStatsPanel } from "./TbrStatsPanel";
 import type { ResolvedPrediction } from "./tbrPredictionMath";
 import type { TbrEntry } from "./types";
+import type { ViewChoice } from "../shared/defaultViews";
 import { useCloseOnScroll } from "../shared/useCloseOnScroll";
 import { useReadOnly } from "../shared/ReadOnlyContext";
 
@@ -149,6 +150,7 @@ export function TbrView({
   allSubgenres,
   resolvedPredictions,
   tray,
+  initialView,
 }: {
   entries: TbrEntry[];
   allGenres: string[];
@@ -156,12 +158,14 @@ export function TbrView({
   resolvedPredictions: ResolvedPrediction[];
   // Your own TBR's "Recommended for you" tray, under the header.
   tray?: React.ReactNode;
+  // The reader's default (Account page).
+  initialView: ViewChoice;
 }) {
   const readOnly = useReadOnly();
   const [entries, setEntries] = useState(initialEntries);
   const [search, setSearch] = useState("");
   const [shelf, setShelf] = useState<Shelf>("owned");
-  const [layout, setLayout] = useState<Layout>("list");
+  const [layout, setLayout] = useState<Layout>(initialView);
   const [sortKey, setSortKey] = useState<SortKey>("title");
   const [genreFilter, setGenreFilter] = useState(ALL);
   const [subgenreFilter, setSubgenreFilter] = useState(ALL);

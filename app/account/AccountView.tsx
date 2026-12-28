@@ -5,6 +5,7 @@ import { useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { Names } from "../shared/NamesContext";
 import { useAutoWords } from "../shared/AutoWordsContext";
+import { VIEW_PAGES, viewSettingKey, type DefaultViews, type ViewChoice, type ViewPage } from "../shared/defaultViews";
 
 // Labels for lib/sharing.ts's SHAREABLE_SECTIONS, in display order.
 const SECTION_LABELS: { key: string; label: string }[] = [
@@ -47,6 +48,7 @@ export function AccountView({
   handle: initialHandle,
   sharedSections,
   isAdmin,
+  defaultViews,
 }: {
   displayName: string;
   email: string;
@@ -54,6 +56,7 @@ export function AccountView({
   handle: string;
   sharedSections: string[];
   isAdmin: boolean;
+  defaultViews: DefaultViews;
 }) {
   const router = useRouter();
   const [handle, setHandle] = useState(initialHandle);
@@ -66,6 +69,8 @@ export function AccountView({
   const [namesStatus, setNamesStatus] = useState<Status>(null);
   const [autoWords, setAutoWords] = useState(useAutoWords());
   const [wordsStatus, setWordsStatus] = useState<Status>(null);
+  const [views, setViews] = useState(defaultViews);
+  const [viewsStatus, setViewsStatus] = useState<Status>(null);
   const [name, setName] = useState(displayName);
   const [nameStatus, setNameStatus] = useState<Status>(null);
   const [newEmail, setNewEmail] = useState(email);
@@ -138,6 +143,22 @@ export function AccountView({
     setWordsStatus({ kind: "ok", message: "Saved." });
     // The book forms read this from the layout.
     router.refresh();
+  }
+
+  async function saveDefaultView(page: ViewPage, view: ViewChoice) {
+    const before = views[page];
+    setViews((v) => ({ ...v, [page]: view }));
+    setViewsStatus(null);
+    const res = await fetch("/api/app-settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: viewSettingKey(page), value: view }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      setViews((v) => ({ ...v, [page]: before }));
+      return setViewsStatus({ kind: "error", message: "Couldn't save that." });
+    }
+    setViewsStatus({ kind: "ok", message: "Saved." });
   }
 
   async function saveHandle(e: React.FormEvent) {
@@ -301,6 +322,35 @@ export function AccountView({
           </span>
         </label>
         <StatusLine status={wordsStatus} />
+      </Section>
+
+      <Section title="Default views">
+        <p className="text-sm text-ink-warm-muted">
+          How each page opens. Cards show covers and photos; List fits more on screen. You can still switch on the page itself.
+        </p>
+        <div className="space-y-2">
+          {VIEW_PAGES.map(({ page, label }) => (
+            <div key={page} className="flex items-center justify-between gap-4">
+              <span className="text-sm text-ink-warm">{label}</span>
+              <div className="flex gap-1 rounded-full border border-gold bg-surface-1 p-1 shadow-sm">
+                {(["card", "list"] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => saveDefaultView(page, v)}
+                    aria-pressed={views[page] === v}
+                    className={`rounded-full px-3 py-1 text-sm transition ${
+                      views[page] === v ? "bg-accent text-on-accent" : "text-ink-warm-muted hover:text-ink-warm"
+                    }`}
+                  >
+                    {v === "card" ? "Cards" : "List"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        <StatusLine status={viewsStatus} />
       </Section>
 
       <Section title="Sharing">

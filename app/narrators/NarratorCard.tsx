@@ -6,8 +6,10 @@ import type { NarratorSummary } from "./types";
 // Reuses AuthorPhoto directly -- it's already generic over name/photoUrl,
 // no author-specific logic in it worth duplicating.
 export function NarratorCard({ narrator }: { narrator: NarratorSummary }) {
+  // Two lines so nothing gets cut off at laptop widths: the book count on
+  // its own, then pages and average score.
+  const books = `${narrator.booksCount} book${narrator.booksCount === 1 ? "" : "s"}`;
   const vitals = [
-    `${narrator.booksCount} book${narrator.booksCount === 1 ? "" : "s"}`,
     narrator.totalPages > 0 ? `${narrator.totalPages.toLocaleString()} pages` : null,
     narrator.avgScore != null ? `${narrator.avgScore.toFixed(2)} avg` : null,
   ]
@@ -30,7 +32,10 @@ export function NarratorCard({ narrator }: { narrator: NarratorSummary }) {
           {narrator.name}
         </p>
       </div>
-      <p className="w-full min-w-0 truncate text-xs text-ink-warm-faint">{vitals}</p>
+      <div className="w-full min-w-0 text-xs text-ink-warm-faint">
+        <p>{books}</p>
+        {vitals && <p className="truncate">{vitals}</p>}
+      </div>
     </Link>
   );
 }

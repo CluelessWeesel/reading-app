@@ -4,8 +4,10 @@ import { AuthorPhoto } from "./AuthorPhoto";
 import type { AuthorSummary } from "./types";
 
 export function AuthorCard({ author }: { author: AuthorSummary }) {
+  // Two lines so nothing gets cut off at laptop widths: the book count on
+  // its own, then pages and average score.
+  const books = `${author.booksCount} book${author.booksCount === 1 ? "" : "s"}`;
   const vitals = [
-    `${author.booksCount} book${author.booksCount === 1 ? "" : "s"}`,
     author.totalPages > 0 ? `${author.totalPages.toLocaleString()} pages` : null,
     author.avgScore != null ? `${author.avgScore.toFixed(2)} avg` : null,
   ]
@@ -27,7 +29,10 @@ export function AuthorCard({ author }: { author: AuthorSummary }) {
       <div className="flex h-12 w-full min-w-0 flex-col items-center justify-start gap-0.5">
         <p className={`${fraunces.className} line-clamp-2 w-full text-sm font-semibold leading-snug text-ink-warm`}>{author.name}</p>
       </div>
-      <p className="w-full min-w-0 truncate text-xs text-ink-warm-faint">{vitals}</p>
+      <div className="w-full min-w-0 text-xs text-ink-warm-faint">
+        <p>{books}</p>
+        {vitals && <p className="truncate">{vitals}</p>}
+      </div>
     </Link>
   );
 }

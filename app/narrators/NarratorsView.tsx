@@ -6,6 +6,8 @@ import { fraunces } from "../shared/fonts";
 import { labelClass, selectClass } from "../shared/formControls";
 import { useCloseOnScroll } from "../shared/useCloseOnScroll";
 import { NarratorCard } from "./NarratorCard";
+import type { ViewChoice } from "../shared/defaultViews";
+import { PersonList } from "../authors/PersonList";
 import type { NarratorSummary } from "./types";
 
 type SortKey = "name" | "books" | "pages" | "words" | "avgScore" | "mostRecent";
@@ -51,7 +53,8 @@ function pillClass(active: boolean): string {
   }`;
 }
 
-export function NarratorsView({ narrators }: { narrators: NarratorSummary[] }) {
+export function NarratorsView({ narrators, initialView }: { narrators: NarratorSummary[]; initialView: ViewChoice }) {
+  const [view, setView] = useState<ViewChoice>(initialView);
   const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("mostRecent");
   const [minBooksOn, setMinBooksOn] = useState(false);
@@ -88,12 +91,29 @@ export function NarratorsView({ narrators }: { narrators: NarratorSummary[] }) {
               Showing {filteredSorted.length} of {narrators.length} narrators
             </p>
           </div>
-          <Link
+          <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row-reverse sm:items-center sm:gap-4">
+            <Link
             href="/authors"
-            className="mt-1 shrink-0 text-sm text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
+            className="text-sm text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
           >
             ← Authors
           </Link>
+            <div className="flex gap-1 rounded-full border border-gold bg-surface-1 p-1 shadow-sm">
+              {(["card", "list"] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => setView(v)}
+                  aria-pressed={view === v}
+                  className={`rounded-full px-3 py-1 text-sm transition ${
+                    view === v ? "bg-accent text-on-accent" : "text-ink-warm-muted hover:text-ink-warm"
+                  }`}
+                >
+                  {v === "card" ? "Cards" : "List"}
+                </button>
+              ))}
+            </div>
+          </div>
         </header>
 
         <div className="surface-flat sticky top-0 z-10 -mx-4 mb-8 rounded-none px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-xl sm:py-4">
@@ -185,6 +205,8 @@ export function NarratorsView({ narrators }: { narrators: NarratorSummary[] }) {
 
         {filteredSorted.length === 0 ? (
           <p className="py-16 text-center text-sm text-ink-warm-faint">No narrators match this search.</p>
+        ) : view === "list" ? (
+          <PersonList people={filteredSorted} hrefBase="/narrators" />
         ) : (
           <div className="grid grid-cols-3 gap-x-2 gap-y-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
             {filteredSorted.map((narrator) => (

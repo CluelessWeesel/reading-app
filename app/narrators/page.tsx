@@ -1,5 +1,6 @@
 import { pool } from "@/lib/db";
 import { requireUserId } from "@/lib/auth";
+import { getDefaultView } from "@/lib/defaultViews";
 import { NarratorsView } from "./NarratorsView";
 import type { NarratorSummary } from "./types";
 
@@ -30,6 +31,7 @@ async function getNarrators(userId: string): Promise<NarratorSummary[]> {
 }
 
 export default async function NarratorsPage() {
-  const narrators = await getNarrators(await requireUserId());
-  return <NarratorsView narrators={narrators} />;
+  const userId = await requireUserId();
+  const [narrators, initialView] = await Promise.all([getNarrators(userId), getDefaultView(userId, "narrators")]);
+  return <NarratorsView narrators={narrators} initialView={initialView} />;
 }

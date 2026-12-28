@@ -15,6 +15,7 @@ import { titleSortKey } from "../shared/titleSortKey";
 import { authorSortKey } from "../shared/authorSortKey";
 import { daysBetweenInclusive } from "../shared/isoDate";
 import type { Book } from "../shared/bookTypes";
+import type { ViewChoice } from "../shared/defaultViews";
 import { useCloseOnScroll } from "../shared/useCloseOnScroll";
 import { useReadOnly } from "../shared/ReadOnlyContext";
 
@@ -214,10 +215,13 @@ export function LibraryView({
   books: initialBooks,
   allGenres,
   allSubgenres,
+  initialView,
 }: {
   books: Book[];
   allGenres: string[];
   allSubgenres: string[];
+  // The reader's default (Account page); "list" is this page's table ("grid").
+  initialView: ViewChoice;
 }) {
   const readOnly = useReadOnly();
   const searchParams = useSearchParams();
@@ -236,7 +240,7 @@ export function LibraryView({
   const [indieOnly, setIndieOnly] = useState(false);
   const [sortFieldKey, setSortFieldKey] = useState<string>("date_finished");
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
-  const [view, setView] = useState<ViewMode>("card");
+  const [view, setView] = useState<ViewMode>(initialView === "list" ? "grid" : "card");
   const [editingBookId, setEditingBookId] = useState<number | null>(null);
   const [showStartBook, setShowStartBook] = useState(false);
   // Deep-linked from the Gateway Graph's empty-state CTA (/library?trace=1)
@@ -414,7 +418,7 @@ export function LibraryView({
                   view === "card" ? "bg-accent text-on-accent" : "text-ink-warm-muted hover:text-ink-warm"
                 }`}
               >
-                Card
+                Cards
               </button>
               <button
                 type="button"
@@ -424,7 +428,7 @@ export function LibraryView({
                   view === "grid" ? "bg-accent text-on-accent" : "text-ink-warm-muted hover:text-ink-warm"
                 }`}
               >
-                Grid
+                List
               </button>
             </div>
           </div>
