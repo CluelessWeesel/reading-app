@@ -99,6 +99,9 @@ export type BookPlacementRow = {
 };
 export type NodePlacementRow = { node_key: string; x: number; y: number };
 
+// How far above its earliest book an unplaced person/source starts (world px).
+const UNPLACED_ROOT_LEAD = 150;
+
 export type ArrangedBookNode = {
   kind: "book";
   key: string;
@@ -171,6 +174,7 @@ export function computeArrangedGraph(
   const positionByKey = new Map<string, { x: number; y: number }>();
   let minDate: string | null = null;
   let maxDate: string | null = null;
+  const unplacedRoots: { bloodline: Bloodline; key: string; kind: "person" | "source"; name: string }[] = [];
 
   // Pass 1: place every node that has a placement row (roots don't depend
   // on anything computed here, so they're safe to resolve first).
@@ -193,11 +197,30 @@ export function computeArrangedGraph(
         if (!maxDate || dateIso > maxDate) maxDate = dateIso;
       } else {
         const placement = placementByNodeKey.get(node.key);
-        if (!placement) continue; // unplaced root -- no tray for these in v1, simply not rendered yet
+        if (!placement) {
+          unplacedRoots.push({ bloodline, key: node.key, kind: node.kind, name: node.name });
+          continue;
+        }
         positionByKey.set(node.key, { x: placement.x, y: placement.y });
         nodes.push({ kind: node.kind, key: node.key, name: node.name, x: placement.x, y: placement.y });
       }
     }
+  }
+
+  // A person/source with no saved spot yet (cited for the first time after
+  // the board was laid out) would otherwise never appear, nor would its
+  // lines. Start it just above its earliest placed book, centred over its
+  // placed books; dragging it saves a real spot like any other.
+  for (const root of unplacedRoots) {
+    const children = root.bloodline.nodes
+      .filter((n) => n.parentKey === root.key)
+      .map((n) => positionByKey.get(n.node.key))
+      .filter((p): p is { x: number; y: number } => p != null);
+    if (children.length === 0) continue;
+    const x = children.reduce((sum, p) => sum + p.x, 0) / children.length;
+    const y = Math.min(...children.map((p) => p.y)) - UNPLACED_ROOT_LEAD;
+    positionByKey.set(root.key, { x, y });
+    nodes.push({ kind: root.kind, key: root.key, name: root.name, x, y });
   }
 
   // Pass 2: edges, now that every placed node's position is known.

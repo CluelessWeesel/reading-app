@@ -11,7 +11,6 @@ import { BloodlineGrid } from "./BloodlineGrid";
 import { FocusedBloodline } from "./FocusedBloodline";
 import { GatewayPhotosContext } from "./RootAvatar";
 import { StatsPanel } from "./StatsPanel";
-import { WholeTreeByDate } from "./WholeTreeByDate";
 
 type View = { kind: "grid" } | { kind: "focused"; rootKey: string } | { kind: "wholeDate" } | { kind: "arrange" };
 
@@ -60,7 +59,13 @@ export function GatewayGraphView({
             <StatsPanel summary={summary} />
           </div>
         ) : view.kind === "wholeDate" ? (
-          <WholeTreeByDate bloodlines={summary.bloodlines} onClose={() => setView({ kind: "grid" })} />
+          <ArrangeTree
+            summary={summary}
+            bookPlacements={bookPlacements}
+            nodePlacements={nodePlacements}
+            onBack={() => setView({ kind: "grid" })}
+            readOnly
+          />
         ) : view.kind === "arrange" ? (
           <ArrangeTree
             summary={summary}

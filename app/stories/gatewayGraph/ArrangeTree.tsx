@@ -17,7 +17,7 @@ const DRAG_THRESHOLD = 6;
 // Temporarily off while arranging -- a slightly-short drag kept counting as
 // a tap and navigating away to the book. Flip back to true to restore.
 const OPEN_BOOK_ON_TAP = false;
-// Same button steps as WholeTreeByDate.tsx; pinch / ctrl-wheel zooms
+// Zoom button steps; pinch / ctrl-wheel zooms
 // continuously between the two ends.
 const ZOOM_STEPS = [0.2, 0.35, 0.6, 0.8, 1, 1.25, 1.5, 2, 2.5];
 const MIN_ZOOM = ZOOM_STEPS[0];
@@ -225,11 +225,16 @@ export function ArrangeTree({
   bookPlacements,
   nodePlacements,
   onBack,
+  readOnly = false,
 }: {
   summary: GatewayGraphSummary;
   bookPlacements: BookPlacementRow[];
   nodePlacements: NodePlacementRow[];
   onBack: () => void;
+  // "See the whole tree": exactly this board -- same spots, lines, bends --
+  // with nothing movable (no dragging, line handles, toolbar or tray).
+  // Zoom, scroll and fullscreen still work; a book opens its page on tap.
+  readOnly?: boolean;
 }) {
   const router = useRouter();
   const [fullscreen, setFullscreen] = useState(false);
@@ -295,7 +300,12 @@ export function ArrangeTree({
   const [nodeOverrides, setNodeOverrides] = useState<Map<string, { x: number; y: number }>>(new Map());
 
   const effectiveNodePlacements = useMemo(() => {
-    return nodePlacements.map((p) => (nodeOverrides.has(p.node_key) ? { ...p, ...nodeOverrides.get(p.node_key)! } : p));
+    const merged = nodePlacements.map((p) => (nodeOverrides.has(p.node_key) ? { ...p, ...nodeOverrides.get(p.node_key)! } : p));
+    // A root dragged for the first time (it was only auto-positioned) has no row yet.
+    for (const [node_key, pos] of nodeOverrides) {
+      if (!merged.some((p) => p.node_key === node_key)) merged.push({ node_key, ...pos });
+    }
+    return merged;
   }, [nodePlacements, nodeOverrides]);
 
   const graph: ArrangedGraph = useMemo(
@@ -312,7 +322,7 @@ export function ArrangeTree({
   const worldHeight = graph.maxY - offsetY + PADDING;
 
   // Zoom is real layout (every world coordinate and node size multiplied
-  // by it), not a CSS transform -- same reasoning as WholeTreeByDate.tsx.
+  // by it), not a CSS transform, so covers and lines stay crisp.
   // Everything stored (x, y, edge control offsets) stays in zoom=1 world
   // units, so pointer deltas are divided by zoom before they're saved.
   const [zoom, setZoom] = useState(1);
@@ -327,8 +337,7 @@ export function ArrangeTree({
   // not by date -- so the top-left corner at the default scroll position
   // can easily land on empty space even though there's plenty of content
   // just a bit further down (confirmed: it does, for this real dataset).
-  // Same fix WholeTreeByDate.tsx already uses for the identical problem:
-  // open centered on the median node instead of the literal top.
+  // So it opens centered on the median node instead of the literal top.
   const medianFrac = useMemo(() => {
     if (graph.nodes.length === 0) return 0;
     const sorted = [...graph.nodes.map((n) => n.y)].sort((a, b) => a - b);
@@ -601,12 +610,20 @@ export function ArrangeTree({
   const headerRow = (
     <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h2 className={`${fraunces.className} text-base font-semibold text-ink-warm`}>Arrange the tree</h2>
-        <p className="mt-0.5 max-w-2xl text-xs text-ink-warm-faint">
-          Drag a book to reposition it -- its row is locked to when you finished it, you control where horizontally.
-          Lines are drawn from what you already told it led to; click a line, then drag its yellow handle to bend it
-          around anything in the way -- or pick S-curve for two handles, or switch it back to straight.
-        </p>
+        <h2 className={`${fraunces.className} text-base font-semibold text-ink-warm`}>
+          {readOnly ? "The whole tree" : "Arrange the tree"}
+        </h2>
+        {readOnly ? (
+          <p className="mt-0.5 max-w-2xl text-xs text-ink-warm-faint">
+            Every bloodline at once, laid out the way you arranged it. Tap a book to open it.
+          </p>
+        ) : (
+          <p className="mt-0.5 max-w-2xl text-xs text-ink-warm-faint">
+            Drag a book to reposition it -- its row is locked to when you finished it, you control where horizontally.
+            Lines are drawn from what you already told it led to; click a line, then drag its yellow handle to bend it
+            around anything in the way -- or pick S-curve for two handles, or switch it back to straight.
+          </p>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <div className="flex items-center gap-1 rounded-full border border-gold-strong bg-surface-2 px-1 py-1">
@@ -655,7 +672,7 @@ export function ArrangeTree({
     </div>
   );
 
-  const tray = graph.tray.length > 0 && (
+  const tray = !readOnly && graph.tray.length > 0 && (
     <div className="mb-3 flex flex-wrap gap-2 rounded-xl border border-dashed border-gold-strong bg-surface-1 p-3">
       <p className="w-full text-xs text-ink-warm-faint">{graph.tray.length} to place -- drag onto the canvas below:</p>
       {graph.tray.map((b) => (
@@ -706,6 +723,7 @@ export function ArrangeTree({
                   <path d={d} fill="none" className={selected ? "stroke-gold-ink" : "stroke-gold-ink opacity-50"} strokeWidth={selected ? 2.5 : 1.5} />
                   {/* Wide invisible twin of the line, so it's actually
                       clickable rather than needing a pixel-perfect hit. */}
+                  {!readOnly && (
                   <path
                     d={d}
                     fill="none"
@@ -718,9 +736,11 @@ export function ArrangeTree({
                       setSelectedEdge(e.bookId);
                     }}
                   />
+                  )}
                   {/* Hover hint only -- a SELECTED edge's handles render in
                       the overlay above the covers instead (see below). */}
                   {!selected &&
+                    !readOnly &&
                     s.handles.map((h, i) => (
                       <rect
                         key={i}
@@ -785,16 +805,21 @@ export function ArrangeTree({
                       if (el) rootElRefs.current.set(n.key, el);
                       else rootElRefs.current.delete(n.key);
                     };
-              const onPointerDown =
-                n.kind === "book"
+              const onPointerDown = readOnly
+                ? undefined
+                : n.kind === "book"
                   ? (e: React.PointerEvent) => handleBookPointerDown(e, n.bookId, n.x)
                   : (e: React.PointerEvent) => handleRootPointerDown(e, n.key, n.x, n.y);
+              const onClick = readOnly && n.kind === "book" ? () => router.push(`/books/${n.bookId}`) : undefined;
               return (
                 <div
                   key={n.key}
                   ref={ref}
                   onPointerDown={onPointerDown}
-                  className={`pointer-events-auto absolute flex touch-none select-none flex-col items-center cursor-grab ${
+                  onClick={onClick}
+                  className={`pointer-events-auto absolute flex select-none flex-col items-center ${
+                    readOnly ? (n.kind === "book" ? "cursor-pointer" : "") : "touch-none cursor-grab"
+                  } ${
                     n.kind !== "book" ? "group hover:z-20" : ""
                   }`}
                   style={{ left, top, transform: "translate(-50%, -50%)" }}
