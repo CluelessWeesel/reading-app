@@ -60,6 +60,7 @@ function LeaderboardCard({
   minBooksOn,
   onToggleMinBooks,
   dimensionToggle,
+  extraToggle,
   onlyMetrics,
 }: {
   title: string;
@@ -72,6 +73,9 @@ function LeaderboardCard({
   // Author/Series for the Consistency card, which doesn't have one fixed
   // grouping the way Authors/Series/Format do.
   dimensionToggle?: { options: { key: string; label: string }[]; value: string; onChange: (key: string) => void };
+  // An on/off pill beside the dimension row, shown for every metric (the
+  // Series card's Rereads).
+  extraToggle?: { label: string; on: boolean; onToggle: () => void };
   // Restricts which metrics are selectable -- Consistency only ever shows
   // avgPercentile, so there's no pill row to pick a metric at all.
   onlyMetrics?: MetricKey[];
@@ -84,9 +88,9 @@ function LeaderboardCard({
     <div className="rounded-xl border border-gold bg-surface-1 p-4">
       <h3 className={`${fraunces.className} mb-3 text-base font-semibold text-ink-warm`}>{title}</h3>
 
-      {dimensionToggle && (
+      {(dimensionToggle || extraToggle) && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          {dimensionToggle.options.map((o) => (
+          {dimensionToggle?.options.map((o) => (
             <button
               key={o.key}
               type="button"
@@ -97,6 +101,7 @@ function LeaderboardCard({
               {o.label}
             </button>
           ))}
+          {extraToggle && <MinBooksToggle on={extraToggle.on} onToggle={extraToggle.onToggle} label={extraToggle.label} />}
         </div>
       )}
 
@@ -192,6 +197,9 @@ export function LeaderboardsSection({
   const [seriesMinBooksOn, setSeriesMinBooksOn] = useState(true);
   const [bookPaceIndieOnly, setBookPaceIndieOnly] = useState(false);
   const [seriesLevelFilter, setSeriesLevelFilter] = useState<SeriesLevelFilter>("all");
+  // Off: each book counts once (its latest read), so a reread series shows
+  // its real length. On: every read counts.
+  const [seriesRereadsOn, setSeriesRereadsOn] = useState(false);
   const [genreDimension, setGenreDimension] = useState<"genre" | "subgenre">("genre");
   const [genreMinBooksOn, setGenreMinBooksOn] = useState(true);
   const [formatDimension, setFormatDimension] = useState<"type" | "detail">("type");
@@ -213,8 +221,8 @@ export function LeaderboardsSection({
     [scopedBooks, authorMinBooksOn]
   );
   const seriesBoards = useMemo(
-    () => computeSeriesLeaderboards(scopedBooks, seriesParents, seriesMinBooksOn ? 2 : 1, seriesLevelFilter),
-    [scopedBooks, seriesParents, seriesMinBooksOn, seriesLevelFilter]
+    () => computeSeriesLeaderboards(scopedBooks, seriesParents, seriesMinBooksOn ? 2 : 1, seriesLevelFilter, seriesRereadsOn),
+    [scopedBooks, seriesParents, seriesMinBooksOn, seriesLevelFilter, seriesRereadsOn]
   );
   const genreBoards = useMemo(
     () =>
@@ -239,7 +247,7 @@ export function LeaderboardsSection({
     [scopedBooks, consistencyMinBooksOn]
   );
   const consistencySeriesBoards = useMemo(
-    () => computeSeriesLeaderboards(scopedBooks, seriesParents, consistencyMinBooksOn ? 2 : 1),
+    () => computeSeriesLeaderboards(scopedBooks, seriesParents, consistencyMinBooksOn ? 2 : 1, "all", true),
     [scopedBooks, seriesParents, consistencyMinBooksOn]
   );
 
@@ -279,6 +287,7 @@ export function LeaderboardsSection({
             value: seriesLevelFilter,
             onChange: (key) => setSeriesLevelFilter(key as SeriesLevelFilter),
           }}
+          extraToggle={{ label: "Rereads", on: seriesRereadsOn, onToggle: () => setSeriesRereadsOn((v) => !v) }}
         />
         <BookPaceCard
           combined={bookPaceBoards.all}

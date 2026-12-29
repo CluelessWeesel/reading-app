@@ -111,7 +111,7 @@ export function LeaderboardCreator({
 
   const results = useMemo(() => {
     if (groupBy === "series") {
-      return computeSeriesLeaderboards(filteredBooks, seriesParents, minBooksOn ? 2 : 1)[metric];
+      return computeSeriesLeaderboards(filteredBooks, seriesParents, minBooksOn ? 2 : 1, "all", true)[metric];
     }
     return computeFlatLeaderboards(filteredBooks, flatGroupKeyFor(groupBy), minBooksOn ? 2 : 1)[metric];
   }, [groupBy, filteredBooks, seriesParents, metric, minBooksOn]);

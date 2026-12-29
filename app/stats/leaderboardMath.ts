@@ -1,6 +1,7 @@
 import { ordinal } from "../books/[id]/format";
 import { daysBetweenInclusive } from "../shared/isoDate";
 import { FORMAT_LABELS } from "../shared/formatLabels";
+import { bookKey } from "../den/overlapMath";
 import type { BookSummary, SeriesParent } from "./types";
 
 // Author name -> author_id, for linking an AuthorName rendered from a
@@ -168,11 +169,26 @@ function seriesChain(series: string, parentMap: Map<string, string | null>): str
 
 export type SeriesLevelFilter = "all" | "main" | "sub";
 
+// A series is a set of books, so by default each book counts once however
+// many times it was read (a reread ACOTAR shouldn't look twice as long): its
+// most recent read in scope stands for it, score and all.
+function latestReadOfEach(books: BookSummary[]): BookSummary[] {
+  const latest = new Map<string, BookSummary>();
+  for (const b of books) {
+    const key = bookKey(b.title, b.author);
+    const kept = latest.get(key);
+    if (!kept || (b.date_finished ?? "") > (kept.date_finished ?? "")) latest.set(key, b);
+  }
+  return [...latest.values()];
+}
+
 export function computeSeriesLeaderboards(
   books: BookSummary[],
   seriesParents: SeriesParent[],
   minBooksForAvg: number = 1,
-  levelFilter: SeriesLevelFilter = "all"
+  levelFilter: SeriesLevelFilter = "all",
+  // The Series card's Rereads toggle: true counts every read.
+  includeRereads = false
 ): Record<MetricKey, LeaderboardEntry[]> {
   const parentMap = new Map(seriesParents.map((s) => [s.series, s.parent_series]));
   const bySeriesName = new Map<string, BookSummary[]>();
@@ -187,7 +203,7 @@ export function computeSeriesLeaderboards(
   // are credited to it below.
   for (const s of seriesParents) ensure(s.series);
 
-  for (const b of books) {
+  for (const b of includeRereads ? books : latestReadOfEach(books)) {
     if (!b.series) continue;
     for (const name of seriesChain(b.series, parentMap)) ensure(name).push(b);
   }
