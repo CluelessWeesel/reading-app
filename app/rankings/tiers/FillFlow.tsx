@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { fraunces } from "../../shared/fonts";
 import { CoverThumb } from "../../shared/CoverThumb";
-import { capacityFor, totalPlacedFromBoard } from "./tierMath";
+import { computeCapacities, totalPlacedFromBoard } from "./tierMath";
 import { SwapPicker } from "./SwapPicker";
 import { PLACEABLE_TIERS, ALL_TIERS } from "./types";
 import type { Capacities, QueueBook, TierBoardData, TierBook, TierId } from "./types";
@@ -48,6 +48,9 @@ export function FillFlow({
   const [done, setDone] = useState(false);
   const [totalEligible] = useState(() => initialQueue.length + totalPlacedFromBoard(initialBoard));
 
+  // Same capacities the server checks against (it also uses the full total
+  // mid-fill), so "x left" never says there's room the server then refuses.
+  const tierCapacities = computeCapacities(capacities, totalEligible);
   const current = queue[0] ?? null;
   const placedSoFar = totalEligible - queue.length;
 
@@ -168,7 +171,7 @@ export function FillFlow({
       <div className="px-4 pb-8 sm:px-8">
         <div className="mx-auto grid max-w-lg grid-cols-4 gap-2 sm:grid-cols-7">
           {PLACEABLE_TIERS.map((tier) => {
-            const capacity = capacityFor(capacities[tier], totalEligible);
+            const capacity = tierCapacities[tier];
             const slotsLeft = capacity - board[tier].length;
             return (
               <button

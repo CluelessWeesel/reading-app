@@ -44,10 +44,20 @@ async function getSettings(client: PoolClient, userId: string): Promise<{ fillCo
 // totalJudgedFromBoard in tierMath.ts, which also counts Holding, so the
 // server never disagrees with what the board shows on screen. Only queried
 // when a capacity check is actually needed.
-async function getTotalPlaced(client: PoolClient, userId: string): Promise<number> {
+// During the opening fill the board is still being built, so the total is
+// every book it will end up holding (placed so far plus every finished book
+// still waiting) -- the same total FillFlow shows its "x left" counts
+// against. Counting only the placed ones gave a near-empty board 0 slots in
+// almost every tier, so the fill refused nearly every tap as full.
+async function getTotalPlaced(client: PoolClient, userId: string, fillCompleted: boolean): Promise<number> {
   const { rows } = await client.query<{ n: number }>(
-    `select count(*)::int as n from book_tiers where user_id = $1 and not not_for_tiering`,
-    [userId]
+    `select (select count(*)::int from book_tiers where user_id = $1 and not not_for_tiering)
+          + case when $2 then 0 else (
+              select count(*)::int from books b
+              where b.user_id = $1 and (b.date_finished is not null or b.status = 'read')
+                and not exists (select 1 from book_tiers bt where bt.book_id = b.book_id)
+            ) end as n`,
+    [userId, fillCompleted]
   );
   return rows[0].n;
 }
@@ -154,7 +164,8 @@ export async function POST(request: NextRequest) {
       // it counts toward the total its tier's share is taken of -- otherwise
       // an empty board (a new account's first placement) has capacity 0
       // everywhere and nothing can ever be placed.
-      const totalPlaced = (await getTotalPlaced(client, user.id)) + (fromTier == null ? 1 : 0);
+      // (Mid-fill that book is already counted among the ones waiting.)
+      const totalPlaced = (await getTotalPlaced(client, user.id, fillCompleted)) + (fromTier == null && fillCompleted ? 1 : 0);
       const capacity = computeCapacities(capacities, totalPlaced)[toTier as PlaceableTier];
       if (toTierBookIds.length >= capacity) {
         await client.query("ROLLBACK");
