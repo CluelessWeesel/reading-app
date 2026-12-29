@@ -29,7 +29,12 @@ function nextStatus(current: StatusFlag): StatusFlag {
   return STATUS_FLAGS[(idx + 1) % STATUS_FLAGS.length];
 }
 
-type DragState = { series: string; startIndex: number; currentIndex: number; offsetY: number };
+type DragState = { id: string; startIndex: number; currentIndex: number; offsetY: number };
+
+// A row is a series AND which read of it ("ACOTAR — read #2" is its own row).
+const rowId = (r: Pick<SeriesRankedRow, "series" | "read_number">) => `${r.series}\u0000${r.read_number}`;
+const rowLabel = (r: Pick<SeriesRankedRow, "series" | "read_number">) =>
+  r.read_number > 1 ? `${r.series} — read #${r.read_number}` : r.series;
 
 // See RankingsView.tsx's identical helper -- while dragging, rows the
 // dragged item is currently passing over visually slide out of the way by
@@ -64,18 +69,19 @@ export function SeriesRankingsView({
   const DEFAULT_VISIBLE = 10;
   const visibleRows = showAll ? rows : rows.slice(0, DEFAULT_VISIBLE);
 
-  function handlePointerDown(e: React.PointerEvent, series: string, index: number) {
+  function handlePointerDown(e: React.PointerEvent, row: SeriesRankedRow, index: number) {
     e.preventDefault();
     const startClientY = e.clientY;
     const gesture = { startIndex: index, currentIndex: index };
-    setDrag({ series, startIndex: index, currentIndex: index, offsetY: 0 });
+    const id = rowId(row);
+    setDrag({ id, startIndex: index, currentIndex: index, offsetY: 0 });
 
     function onMove(ev: PointerEvent) {
       const deltaY = ev.clientY - startClientY;
       const rawIndex = gesture.startIndex + Math.round(deltaY / ROW_HEIGHT);
       const clamped = Math.max(0, Math.min(visibleRows.length - 1, rawIndex));
       gesture.currentIndex = clamped;
-      setDrag({ series, startIndex: gesture.startIndex, currentIndex: clamped, offsetY: deltaY });
+      setDrag({ id, startIndex: gesture.startIndex, currentIndex: clamped, offsetY: deltaY });
     }
 
     function onUp() {
@@ -83,7 +89,7 @@ export function SeriesRankingsView({
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
       setDrag(null);
-      commitDrag(series, gesture.startIndex, gesture.currentIndex);
+      commitDrag(row, gesture.startIndex, gesture.currentIndex);
     }
 
     window.addEventListener("pointermove", onMove);
@@ -91,7 +97,7 @@ export function SeriesRankingsView({
     window.addEventListener("pointercancel", onUp);
   }
 
-  function commitDrag(series: string, startIndex: number, currentIndex: number) {
+  function commitDrag(row: SeriesRankedRow, startIndex: number, currentIndex: number) {
     if (startIndex === currentIndex) return;
     const newRank = currentIndex + 1;
 
@@ -114,7 +120,7 @@ export function SeriesRankingsView({
     fetch("/api/series-rankings/reorder", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ list_name: listName, series, rank: newRank }),
+      body: JSON.stringify({ list_name: listName, series: row.series, read_number: row.read_number, rank: newRank }),
     })
       .then(async (res) => {
         if (!res.ok) {
@@ -130,14 +136,14 @@ export function SeriesRankingsView({
 
   // Takes a series off (or back onto) this list only -- the server moves it
   // below the ranked rows and the refreshed page redraws the list and totals.
-  async function setHidden(series: string, hidden: boolean) {
-    setHiding(series);
+  async function setHidden(row: SeriesRankedRow, hidden: boolean) {
+    setHiding(rowId(row));
     setError(null);
     try {
       const res = await fetch("/api/series-rankings/hide", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ list_name: listName, series, hidden }),
+        body: JSON.stringify({ list_name: listName, series: row.series, read_number: row.read_number, hidden }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
@@ -150,16 +156,17 @@ export function SeriesRankingsView({
     }
   }
 
-  async function cycleStatus(series: string, current: StatusFlag) {
+  async function cycleStatus(row: SeriesRankedRow, current: StatusFlag) {
     const next = nextStatus(current);
-    setStatusSaving(series);
+    const id = rowId(row);
+    setStatusSaving(id);
     setError(null);
-    setRows((prev) => prev.map((r) => (r.series === series ? { ...r, status_flag: next } : r)));
+    setRows((prev) => prev.map((r) => (rowId(r) === id ? { ...r, status_flag: next } : r)));
     try {
       const res = await fetch("/api/series-rankings/status", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ list_name: listName, series, status_flag: next }),
+        body: JSON.stringify({ list_name: listName, series: row.series, read_number: row.read_number, status_flag: next }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
@@ -167,7 +174,7 @@ export function SeriesRankingsView({
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to update status.");
-      setRows((prev) => prev.map((r) => (r.series === series ? { ...r, status_flag: current } : r)));
+      setRows((prev) => prev.map((r) => (rowId(r) === id ? { ...r, status_flag: current } : r)));
     } finally {
       setStatusSaving(null);
     }
@@ -184,14 +191,14 @@ export function SeriesRankingsView({
       ) : (
         <div className="overflow-hidden rounded-xl border border-gold">
           {visibleRows.map((row, index) => {
-            const isDragging = drag?.series === row.series;
+            const isDragging = drag?.id === rowId(row);
             const shift = rowShift(index, drag);
             const translateY = isDragging ? drag!.offsetY : shift * ROW_HEIGHT;
             const status = STATUS_STYLE[row.status_flag];
 
             return (
               <div
-                key={row.series}
+                key={rowId(row)}
                 style={{
                   // See RankingsView.tsx's identical comment: omitted entirely
                   // when idle so this row's content never traps content
@@ -208,7 +215,7 @@ export function SeriesRankingsView({
                 {!readOnly && (
                   <button
                     type="button"
-                    onPointerDown={(e) => handlePointerDown(e, row.series, index)}
+                    onPointerDown={(e) => handlePointerDown(e, row, index)}
                     aria-label="Drag to reorder"
                     className="touch-none select-none px-0.5 py-1 text-base leading-none text-ink-warm-faint active:cursor-grabbing"
                   >
@@ -222,8 +229,8 @@ export function SeriesRankingsView({
 
                 <button
                   type="button"
-                  onClick={() => cycleStatus(row.series, row.status_flag)}
-                  disabled={readOnly || statusSaving === row.series}
+                  onClick={() => cycleStatus(row, row.status_flag)}
+                  disabled={readOnly || statusSaving === rowId(row)}
                   title={readOnly ? undefined : "Click to change status"}
                   className={`shrink-0 rounded-full border px-1 py-0.5 text-[9px] font-medium transition disabled:opacity-50 ${status.className}`}
                 >
@@ -235,7 +242,7 @@ export function SeriesRankingsView({
                     href={`/library?series=${encodeURIComponent(row.series)}`}
                     className={`${fraunces.className} block truncate text-xs font-semibold text-ink-warm hover:underline`}
                   >
-                    {row.series}
+                    {rowLabel(row)}
                   </OwnerLink>
                   <p className="truncate text-[11px] text-ink-warm-faint">
                     {row.books_read} read{row.avg_score != null ? ` · ${row.avg_score.toFixed(2)} avg` : ""}
@@ -245,10 +252,10 @@ export function SeriesRankingsView({
                 {!readOnly && (
                   <button
                     type="button"
-                    onClick={() => setHidden(row.series, true)}
-                    disabled={hiding === row.series}
+                    onClick={() => setHidden(row, true)}
+                    disabled={hiding === rowId(row)}
                     title="Hide from this list"
-                    aria-label={`Hide ${row.series} from this list`}
+                    aria-label={`Hide ${rowLabel(row)} from this list`}
                     className="shrink-0 rounded-full p-1 text-ink-warm-faint transition hover:bg-hover hover:text-ink-warm disabled:opacity-40"
                   >
                     <EyeIcon />
@@ -275,13 +282,13 @@ export function SeriesRankingsView({
           <summary className="cursor-pointer text-xs text-ink-warm-faint hover:text-ink-warm">Hidden ({hiddenRows.length})</summary>
           <ul className="mt-1.5 divide-y divide-gold rounded-xl border border-gold">
             {hiddenRows.map((row) => (
-              <li key={row.series} className="flex items-center justify-between gap-2 bg-surface-1 px-3 py-1.5 text-xs">
-                <span className="truncate text-ink-warm-muted">{row.series}</span>
+              <li key={rowId(row)} className="flex items-center justify-between gap-2 bg-surface-1 px-3 py-1.5 text-xs">
+                <span className="truncate text-ink-warm-muted">{rowLabel(row)}</span>
                 {!readOnly && (
                   <button
                     type="button"
-                    onClick={() => setHidden(row.series, false)}
-                    disabled={hiding === row.series}
+                    onClick={() => setHidden(row, false)}
+                    disabled={hiding === rowId(row)}
                     className="shrink-0 text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm disabled:opacity-40"
                   >
                     Show

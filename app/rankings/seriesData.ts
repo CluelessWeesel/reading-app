@@ -40,22 +40,29 @@ function descendantsOf(name: string, childrenOf: Map<string, string[]>): string[
 
 type SeriesStats = { books_read: number; score_sum: number; score_count: number };
 
-// Per-name stats for every series a book is tagged with -- kept as
+// One series row per series AND read: "ACOTAR" counts each book's first
+// tracked read, "ACOTAR — read #2" the books read a second time, and so on
+// (book_passes(), migration 0057).
+const passKey = (series: string, readNumber: number) => `${series}\u0000${readNumber}`;
+
+// Per-name, per-read stats for every series a book is tagged with -- kept as
 // sum/count (not a pre-averaged value) so a rollup across a family of
 // series names can be combined into one correct weighted average rather
 // than an average-of-averages.
 async function getAllSeriesBookStats(userId: string): Promise<Map<string, SeriesStats>> {
-  const { rows } = await pool.query<{ series: string; books_read: number; score_count: number; score_sum: number }>(
-    `select series,
+  const { rows } = await pool.query<{ series: string; pass: number; books_read: number; score_count: number; score_sum: number }>(
+    `select series, pass,
             count(*) filter (where status is distinct from 'reading')::int as books_read,
             count(score) filter (where status is distinct from 'reading')::int as score_count,
             coalesce(sum(score) filter (where status is distinct from 'reading'), 0)::float8 as score_sum
-     from books
-     where user_id = $1 and series is not null
-     group by series`,
+     from book_passes($1)
+     where series is not null
+     group by series, pass`,
     [userId]
   );
-  return new Map(rows.map((r) => [r.series, { books_read: r.books_read, score_sum: r.score_sum, score_count: r.score_count }]));
+  return new Map(
+    rows.map((r) => [passKey(r.series, r.pass), { books_read: r.books_read, score_sum: r.score_sum, score_count: r.score_count }])
+  );
 }
 
 // Which series belong on each list, from the shared family tree:
@@ -81,46 +88,55 @@ async function syncListMembership(userId: string, listName: SeriesListName): Pro
     pool.query<{ series: string; parent: string }>(
       `select series, parent_series as parent from series where coalesce(trim(parent_series), '') <> ''`
     ),
-    pool.query<{ series: string }>(
-      `select distinct series from books where user_id = $1 and coalesce(trim(series), '') <> ''`,
+    pool.query<{ series: string; pass: number }>(
+      `select distinct series, pass from book_passes($1) where coalesce(trim(series), '') <> ''`,
       [userId]
     ),
-    pool.query<{ series: string }>(`select series from series_rankings where user_id = $1 and list_name = $2`, [userId, listName]),
+    pool.query<{ series: string; read_number: number }>(
+      `select series, read_number from series_rankings where user_id = $1 and list_name = $2`,
+      [userId, listName]
+    ),
   ]);
   const parentOf = new Map(links.map((l) => [l.series, l.parent]));
   const hasParent = new Set(parentOf.keys());
   const hasChildren = new Set(links.map((l) => l.parent));
 
-  const read = new Set<string>();
-  for (const { series } of own) {
+  // Every (series, read) the reader has, plus the same read of every series
+  // above it in the tree.
+  const read = new Map<string, { series: string; readNumber: number }>();
+  for (const { series, pass } of own) {
     let cur: string | undefined = series;
-    while (cur && !read.has(cur)) {
-      read.add(cur);
+    while (cur && !read.has(passKey(cur, pass))) {
+      read.set(passKey(cur, pass), { series: cur, readNumber: pass });
       cur = parentOf.get(cur);
     }
   }
-  const belongs = [...read].filter((s) => belongsOn(listName, s, hasParent, hasChildren));
-  const current = new Set(onList.map((r) => r.series));
-  const toAdd = belongs.filter((s) => !current.has(s)).sort((a, b) => a.localeCompare(b));
-  const toRemove = [...current].filter((s) => !belongs.includes(s));
+  const belongs = new Map([...read].filter(([, r]) => belongsOn(listName, r.series, hasParent, hasChildren)));
+  const current = new Set(onList.map((r) => passKey(r.series, r.read_number)));
+  const toAdd = [...belongs]
+    .filter(([k]) => !current.has(k))
+    .map(([, r]) => r)
+    .sort((a, b) => a.series.localeCompare(b.series) || a.readNumber - b.readNumber);
+  const toRemove = onList.filter((r) => !belongs.has(passKey(r.series, r.read_number)));
   if (toAdd.length === 0 && toRemove.length === 0) return;
 
   if (toRemove.length > 0) {
-    await pool.query(`delete from series_rankings where user_id = $1 and list_name = $2 and series = any($3::text[])`, [
-      userId,
-      listName,
-      toRemove,
-    ]);
+    await pool.query(
+      `delete from series_rankings r using unnest($3::text[], $4::int[]) as x(series, read_number)
+       where r.user_id = $1 and r.list_name = $2 and r.series = x.series and r.read_number = x.read_number`,
+      [userId, listName, toRemove.map((r) => r.series), toRemove.map((r) => r.read_number)]
+    );
   }
   if (toAdd.length > 0) {
     await pool.query(
-      `insert into series_rankings (user_id, list_name, rank, series, status_flag)
+      `insert into series_rankings (user_id, list_name, rank, series, read_number, status_flag)
        select $1, $2,
               (select coalesce(max(rank), 0) from series_rankings where user_id = $1 and list_name = $2) + n.ord,
-              n.series, 'Not Complete'
-       from unnest($3::text[]) with ordinality as n(series, ord)
-       where not exists (select 1 from series_rankings r where r.user_id = $1 and r.list_name = $2 and r.series = n.series)`,
-      [userId, listName, toAdd]
+              n.series, n.read_number, 'Not Complete'
+       from unnest($3::text[], $4::int[]) with ordinality as n(series, read_number, ord)
+       where not exists (select 1 from series_rankings r where r.user_id = $1 and r.list_name = $2
+                         and r.series = n.series and r.read_number = n.read_number)`,
+      [userId, listName, toAdd.map((r) => r.series), toAdd.map((r) => r.readNumber)]
     );
   }
 }
@@ -140,8 +156,8 @@ export async function getSeriesRankingsData(userId: string, listName: SeriesList
     [userId, listName]
   );
 
-  const { rows } = await pool.query<{ rank: number; series: string; status_flag: StatusFlag; hidden: boolean }>(
-    `select rank, series, status_flag, hidden from series_rankings where user_id = $2 and list_name = $1 order by rank asc`,
+  const { rows } = await pool.query<{ rank: number; series: string; read_number: number; status_flag: StatusFlag; hidden: boolean }>(
+    `select rank, series, read_number, status_flag, hidden from series_rankings where user_id = $2 and list_name = $1 order by rank asc`,
     [listName, userId]
   );
   if (rows.length === 0) return [];
@@ -154,7 +170,7 @@ export async function getSeriesRankingsData(userId: string, listName: SeriesList
     let scoreSum = 0;
     let scoreCount = 0;
     for (const name of family) {
-      const s = statsByName.get(name);
+      const s = statsByName.get(passKey(name, r.read_number));
       if (!s) continue;
       booksRead += s.books_read;
       scoreSum += s.score_sum;
@@ -163,6 +179,7 @@ export async function getSeriesRankingsData(userId: string, listName: SeriesList
     return {
       rank: r.rank,
       series: r.series,
+      read_number: r.read_number,
       status_flag: r.status_flag,
       books_read: booksRead,
       avg_score: scoreCount > 0 ? scoreSum / scoreCount : null,

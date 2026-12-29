@@ -3,6 +3,12 @@ import { pool } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import { SERIES_LIST_NAMES } from "@/app/rankings/types";
 
+// Which row of the series: 1 its first read, 2+ a reread row (migration 0057).
+function readNumberOf(v: unknown): number | null {
+  if (v == null) return 1;
+  return typeof v === "number" && Number.isInteger(v) && v >= 1 ? v : null;
+}
+
 function isFiniteNumber(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
 }
@@ -18,7 +24,9 @@ export async function POST(request: NextRequest) {
   if (!body || typeof body !== "object") {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
-  const { list_name, series, rank } = body as Record<string, unknown>;
+  const { list_name, series, rank, read_number } = body as Record<string, unknown>;
+  const readNumber = readNumberOf(read_number);
+  if (readNumber == null) return NextResponse.json({ error: "Invalid read_number." }, { status: 400 });
 
   if (typeof list_name !== "string" || !SERIES_LIST_NAMES.includes(list_name as (typeof SERIES_LIST_NAMES)[number])) {
     return NextResponse.json({ error: "Invalid list_name." }, { status: 400 });
@@ -35,15 +43,15 @@ export async function POST(request: NextRequest) {
     await client.query("BEGIN");
 
     const { rows: existingRows } = await client.query(
-      `delete from series_rankings where user_id = $3 and list_name = $1 and series = $2
-       returning rank, status_flag`,
-      [list_name, series, user.id]
+      `delete from series_rankings where user_id = $3 and list_name = $1 and series = $2 and read_number = $4
+       returning rank, status_flag, hidden`,
+      [list_name, series, user.id, readNumber]
     );
     if (existingRows.length === 0) {
       await client.query("ROLLBACK");
       return NextResponse.json({ error: "Series is not in that list." }, { status: 404 });
     }
-    const { rank: oldRank, status_flag: statusFlag } = existingRows[0];
+    const { rank: oldRank, status_flag: statusFlag, hidden } = existingRows[0];
 
     await client.query(
       `update series_rankings set rank = rank - 1 where user_id = $3 and list_name = $1 and rank > $2`,
@@ -57,14 +65,14 @@ export async function POST(request: NextRequest) {
     );
 
     await client.query(
-      `insert into series_rankings (user_id, list_name, rank, series, status_flag) values ($5, $1, $2, $3, $4)`,
-      [list_name, rank, series, statusFlag, user.id]
+      `insert into series_rankings (user_id, list_name, rank, series, status_flag, read_number, hidden) values ($5, $1, $2, $3, $4, $6, $7)`,
+      [list_name, rank, series, statusFlag, user.id, readNumber, hidden]
     );
 
     if (oldRank !== rank) {
       await client.query(
-        `insert into series_rank_changes (user_id, list_name, series, old_rank, new_rank) values ($5, $1, $2, $3, $4)`,
-        [list_name, series, oldRank, rank, user.id]
+        `insert into series_rank_changes (user_id, list_name, series, old_rank, new_rank, read_number) values ($5, $1, $2, $3, $4, $6)`,
+        [list_name, series, oldRank, rank, user.id, readNumber]
       );
     }
 

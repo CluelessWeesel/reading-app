@@ -64,6 +64,8 @@ export type StatusFlag = (typeof STATUS_FLAGS)[number];
 export type SeriesRankedRow = {
   rank: number;
   series: string;
+  // 1 = the series' first read; 2+ = its "— read #2" row (migration 0057).
+  read_number: number;
   status_flag: StatusFlag;
   books_read: number;
   avg_score: number | null;

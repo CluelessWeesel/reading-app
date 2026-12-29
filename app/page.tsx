@@ -335,7 +335,8 @@ async function getFavoritePrompt(userId: string): Promise<{ question: string; co
 
 async function getSeriesRankingRows(userId: string): Promise<{ series: string; rank: number; status_flag: string }[]> {
   const { rows } = await pool.query<{ series: string; rank: number; status_flag: string }>(
-    `select series, rank, status_flag from series_rankings where user_id = $2 and list_name = $1 and not hidden`,
+    // First-read rows only: a reread row would list the series twice.
+    `select series, rank, status_flag from series_rankings where user_id = $2 and list_name = $1 and not hidden and read_number = 1`,
     [SERIES_LIST_NAMES[0], userId]
   );
   return rows;
