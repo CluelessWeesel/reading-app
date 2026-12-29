@@ -16,7 +16,8 @@ export function computeBoardAtGlance(books: TierStatBook[], capacities: Capaciti
   const totalPlaced = books.length; // display stat: every book_tiers row, Holding included
   const countByTier = new Map<string, number>();
   for (const b of books) countByTier.set(b.tier, (countByTier.get(b.tier) ?? 0) + 1);
-  const holdingCount = countByTier.get("holding") ?? 0;
+  // The to-judge backlog: Holding minus books marked not for tiering.
+  const holdingCount = books.filter((b) => b.tier === "holding" && !b.not_for_tiering).length;
   // Exactly the board's own total (tierMath's totalPlacedFromBoard): every
   // book on it, Holding included, minus any marked not for tiering -- so
   // "full" here always matches the board.

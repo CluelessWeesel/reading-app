@@ -87,7 +87,8 @@ export function mostRecentEviction(moves: TierMoveFull[]): RecordResult {
 }
 
 export function highestScoredInHolding(books: TierStatBook[]): RecordResult {
-  const holding = books.filter((b) => b.tier === "holding" && b.score != null);
+  // Books marked not for tiering aren't waiting to be judged.
+  const holding = books.filter((b) => b.tier === "holding" && b.score != null && !b.not_for_tiering);
   if (holding.length === 0) return NO;
   const best = holding.reduce((a, b) => ((b.score as number) > (a.score as number) ? b : a));
   return bookResult(best, (best.score as number).toFixed(2));
