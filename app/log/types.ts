@@ -10,6 +10,7 @@ export type CurrentBookForLog = {
   audio_minutes: number | null;
   log_by_percent: boolean;
   cover_url: string | null;
+  read_number?: number | null;
   date_started: string | null;
   last_log_date: string | null;
 };

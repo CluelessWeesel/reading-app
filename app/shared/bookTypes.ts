@@ -22,6 +22,10 @@ export type Book = {
   word_count: number | null;
   narrator: string | null;
   reread: boolean;
+  // Which read of the book this entry is, worked out from earlier entries
+  // (migration 0056); read_number_set is a hand-set override.
+  read_number?: number | null;
+  read_number_set?: number | null;
   date_started: string | null;
   date_finished: string | null;
   isbn: string | null;

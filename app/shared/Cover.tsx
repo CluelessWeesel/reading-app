@@ -4,6 +4,7 @@ import { useState, type MouseEvent } from "react";
 import { fraunces } from "./fonts";
 import { coverGradient } from "./coverPalette";
 import { useReadOnly } from "./ReadOnlyContext";
+import { ReadNumberBadge } from "./ReadNumberBadge";
 
 export function Cover({
   id,
@@ -15,6 +16,7 @@ export function Cover({
   initialClassName = "text-4xl",
   roundedClassName = "rounded-md",
   fillClassName = "",
+  readNumber,
 }: {
   id: number;
   title: string;
@@ -30,6 +32,8 @@ export function Cover({
   // through rather than a mismatched solid-color patch; pass an explicit
   // color class here for the rare spot that wants one.
   fillClassName?: string;
+  // Which read of the book this is -- "#2" and up shows a corner badge.
+  readNumber?: number | null;
 }) {
   const readOnly = useReadOnly();
   const [imageFailed, setImageFailed] = useState(false);
@@ -78,7 +82,7 @@ export function Cover({
 
   return (
     <div
-      className={`group relative shrink-0 overflow-hidden ${roundedClassName} ${
+      className={`@container group relative shrink-0 overflow-hidden ${roundedClassName} ${
         showImage
           ? fillClassName
           : `flex items-center justify-center bg-gradient-to-br shadow-sm ring-1 ring-black/10 dark:ring-white/10 ${coverGradient(title)}`
@@ -113,11 +117,13 @@ export function Cover({
           onClick={handleEditCover}
           disabled={saving}
           aria-label={`Edit cover for ${title}`}
-          className="absolute right-1 top-1 z-10 rounded-full bg-black/50 px-1.5 py-0.5 text-[10px] leading-tight text-white opacity-0 transition group-hover:opacity-70 hover:!opacity-100 focus-visible:opacity-100 disabled:opacity-40"
+          // Top-left when the read-number badge has the top-right corner.
+          className={`absolute ${readNumber != null && readNumber >= 2 ? "left-1" : "right-1"} top-1 z-20 rounded-full bg-black/50 px-1.5 py-0.5 text-[10px] leading-tight text-white opacity-0 transition group-hover:opacity-70 hover:!opacity-100 focus-visible:opacity-100 disabled:opacity-40`}
         >
           ✎
         </button>
       )}
+      <ReadNumberBadge readNumber={readNumber} />
     </div>
   );
 }

@@ -17,6 +17,8 @@ export type TierBook = {
   position: number;
   // In Holding for good -- doesn't count toward the board's size.
   not_for_tiering: boolean;
+  // Which read of the book (migration 0056) -- a "#2" badge on the cover.
+  read_number?: number | null;
 };
 
 export type TierBoardData = Record<TierId, TierBook[]>;
@@ -29,6 +31,7 @@ export type QueueBook = {
   author: string | null;
   cover_url: string | null;
   score: number | null;
+  read_number?: number | null;
 };
 
 // Percentages (0-100), keyed by tier -- the editable capacity settings.
@@ -43,4 +46,5 @@ export type TierMove = {
   to_tier: TierId;
   moved_at: string;
   note: string | null;
+  read_number?: number | null;
 };

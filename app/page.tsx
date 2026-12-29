@@ -157,13 +157,14 @@ async function getRightNowBooks(userId: string, today: string): Promise<RightNow
     title: string;
     author: string | null;
     cover_url: string | null;
+    read_number: number | null;
     format_type: string | null;
     page_count: number | null;
     position: number;
     date_started: string | null;
     dominant_color: string | null;
   }>(
-    `select b.book_id, b.title, b.author, b.cover_url, b.format_type, b.page_count,
+    `select b.book_id, b.title, b.author, b.cover_url, b.read_number, b.format_type, b.page_count,
             cb.position::float8 as position, cb.dominant_color,
             to_char(b.date_started, 'YYYY-MM-DD') as date_started
      from current_books cb

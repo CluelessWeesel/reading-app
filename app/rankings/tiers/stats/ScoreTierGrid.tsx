@@ -100,7 +100,7 @@ export function ScoreTierGrid({ data }: { data: ScoreTierGridData }) {
             <ul className="max-h-72 space-y-2 overflow-y-auto">
               {selected.books.map((book) => (
                 <li key={book.book_id} className="flex items-center gap-2">
-                  <CoverThumb title={book.title} coverUrl={book.cover_url} />
+                  <CoverThumb title={book.title} coverUrl={book.cover_url} readNumber={book.read_number} />
                   <div className="min-w-0 flex-1">
                     <Link href={`/books/${book.book_id}`} className="block truncate text-sm text-ink-warm hover:underline">
                       {book.title}

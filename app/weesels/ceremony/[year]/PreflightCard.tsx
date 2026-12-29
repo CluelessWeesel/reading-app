@@ -18,7 +18,7 @@ function CandidateRow({ candidate, onRemove }: { candidate: EligibleCandidate; o
   return (
     <li className="flex items-center gap-2 rounded-lg border border-gold bg-surface-1 px-2 py-1.5 text-sm">
       {candidate.bookId != null ? (
-        <CoverThumb title={candidate.label} coverUrl={candidate.coverUrl} className="aspect-[2/3] w-6" />
+        <CoverThumb title={candidate.label} coverUrl={candidate.coverUrl} readNumber={candidate.readNumber} className="aspect-[2/3] w-6" />
       ) : candidate.authorId != null || candidate.photoUrl != null ? (
         <AuthorPhoto name={candidate.label} photoUrl={candidate.photoUrl} className="aspect-square w-6" initialClassName="text-[8px]" />
       ) : null}
@@ -66,7 +66,7 @@ function ShortlistRow({
       }`}
     >
       {candidate.bookId != null ? (
-        <CoverThumb title={candidate.label} coverUrl={candidate.coverUrl} className="aspect-[2/3] w-6" />
+        <CoverThumb title={candidate.label} coverUrl={candidate.coverUrl} readNumber={candidate.readNumber} className="aspect-[2/3] w-6" />
       ) : candidate.authorId != null || candidate.photoUrl != null ? (
         <AuthorPhoto name={candidate.label} photoUrl={candidate.photoUrl} className="aspect-square w-6" initialClassName="text-[8px]" />
       ) : null}

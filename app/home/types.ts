@@ -3,6 +3,7 @@ export type RightNowBook = {
   title: string;
   author: string | null;
   cover_url: string | null;
+  read_number?: number | null;
   format_type: string | null;
   page_count: number | null;
   position: number;

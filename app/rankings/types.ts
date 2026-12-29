@@ -7,6 +7,7 @@ export type RankedRow = {
   cover_url: string | null;
   score: number | null;
   had_star: boolean;
+  read_number?: number | null;
 };
 
 export type UnrankedRow = {
@@ -16,6 +17,7 @@ export type UnrankedRow = {
   author_id: number | null;
   cover_url: string | null;
   score: number | null;
+  read_number?: number | null;
 };
 
 export type Movement = { old_rank: number | null; new_rank: number };

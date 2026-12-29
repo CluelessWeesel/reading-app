@@ -82,7 +82,7 @@ export function ClosingSummary({
                   className="flex items-center gap-3 rounded-xl border border-gold bg-surface-1 p-3"
                 >
                   {winner.bookId != null ? (
-                    <CoverThumb title={winner.label} coverUrl={winner.coverUrl} className="aspect-[2/3] w-10" />
+                    <CoverThumb title={winner.label} coverUrl={winner.coverUrl} readNumber={winner.readNumber} className="aspect-[2/3] w-10" />
                   ) : (
                     <AuthorPhoto
                       name={winner.label}

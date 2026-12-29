@@ -349,6 +349,7 @@ export function BookTable({
                   <Cover
                     id={book.book_id}
                     title={book.title}
+                    readNumber={book.read_number}
                     coverUrl={book.cover_url}
                     onCoverChange={onCoverChange}
                     apiPath={`/api/books/${book.book_id}/cover`}

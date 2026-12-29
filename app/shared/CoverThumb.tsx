@@ -1,5 +1,6 @@
 import { fraunces } from "./fonts";
 import { coverGradient } from "./coverPalette";
+import { ReadNumberBadge } from "./ReadNumberBadge";
 
 // Read-only cover thumbnail -- for contexts like drill-down lists or the
 // author bookshelf where nothing should be editable, unlike the full
@@ -9,6 +10,7 @@ export function CoverThumb({
   coverUrl,
   className = "aspect-[2/3] w-8",
   fillClassName = "",
+  readNumber,
 }: {
   title: string;
   coverUrl: string | null;
@@ -17,10 +19,12 @@ export function CoverThumb({
   // e.g. a Home altar panel's sampled cover color -- shows through);
   // pass an explicit color class for a spot that wants a solid backing.
   fillClassName?: string;
+  // Which read of the book this is -- "#2" and up shows a corner badge.
+  readNumber?: number | null;
 }) {
   return (
     <div
-      className={`relative shrink-0 overflow-hidden rounded ${
+      className={`@container relative shrink-0 overflow-hidden rounded ${
         coverUrl
           ? fillClassName
           : `flex items-center justify-center bg-gradient-to-br shadow-sm ring-1 ring-black/10 dark:ring-white/10 ${coverGradient(title)}`
@@ -40,6 +44,7 @@ export function CoverThumb({
           {title.charAt(0)}
         </span>
       )}
+      <ReadNumberBadge readNumber={readNumber} />
     </div>
   );
 }

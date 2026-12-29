@@ -30,6 +30,7 @@ export function BookHeader({
       <Cover
         id={book.book_id}
         title={book.title}
+        readNumber={book.read_number}
         coverUrl={coverUrl}
         onCoverChange={(_id, url) => setCoverUrl(url)}
         apiPath={`/api/books/${book.book_id}/cover`}

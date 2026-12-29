@@ -10,7 +10,7 @@ async function getCurrentBooks(userId: string): Promise<CurrentBookForLog[]> {
   const { rows } = await pool.query<CurrentBookForLog>(
     `select
        cb.book_id, cb.position::float8 as position, cb.log_by_percent,
-       b.title, b.author, b.format_type, b.page_count, b.audio_minutes, b.cover_url,
+       b.title, b.author, b.format_type, b.page_count, b.audio_minutes, b.cover_url, b.read_number,
        to_char(b.date_started, 'YYYY-MM-DD') as date_started,
        to_char((select max(date) from daily_reading where book_id = cb.book_id and user_id = cb.user_id), 'YYYY-MM-DD') as last_log_date
      from current_books cb

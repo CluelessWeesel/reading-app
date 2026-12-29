@@ -232,7 +232,7 @@ export async function PATCH(
        where b.book_id = $27 and b.user_id = $28
        returning
          b.book_id, b.title, b.author, b.series, b.genre, b.subgenre, b.year_released, b.year_read,
-         b.format_raw, b.format_type, b.page_count, b.narrator, b.reread, b.isbn, b.status, b.cover_url,
+         b.format_raw, b.format_type, b.page_count, b.narrator, b.reread, b.read_number, b.read_number_set, b.isbn, b.status, b.cover_url,
          b.review, b.review_shared, b.legacy_notes, b.audio_minutes,
          b.series_number::float8 as series_number,
          b.score::float8 as score,
@@ -304,6 +304,25 @@ export async function PATCH(
     );
 
     // book_narrators follows books.narrator by trigger (migration 0055).
+
+    // A hand-set read number (which read this is, when earlier ones were
+    // never logged); omitted = keep, null = back to automatic.
+    if ("read_number_set" in body) {
+      const n = (body as Record<string, unknown>).read_number_set;
+      const value = n == null || n === "" ? null : Number(n);
+      if (value != null && !(Number.isInteger(value) && value >= 1 && value <= 99)) {
+        await client.query("ROLLBACK");
+        return NextResponse.json({ error: "Read number must be a whole number from 1." }, { status: 400 });
+      }
+      await client.query(`update books set read_number_set = $1 where book_id = $2 and user_id = $3`, [value, bookIdNum, user.id]);
+    }
+    // read_number is worked out by trigger after the write (migration 0056),
+    // so the value returned above can be the old one.
+    const { rows: numbered } = await client.query<{ read_number: number | null; read_number_set: number | null }>(
+      `select read_number, read_number_set from books where book_id = $1 and user_id = $2`,
+      [bookIdNum, user.id]
+    );
+    Object.assign(rows[0], numbered[0]);
 
     await client.query("COMMIT");
     return NextResponse.json(rows[0]);

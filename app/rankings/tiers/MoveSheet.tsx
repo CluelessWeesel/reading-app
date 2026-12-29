@@ -56,7 +56,7 @@ export function MoveSheet({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start gap-3">
-          <CoverThumb title={book.title} coverUrl={book.cover_url} className="aspect-[2/3] w-14 shrink-0 shadow-sm" />
+          <CoverThumb title={book.title} coverUrl={book.cover_url} readNumber={book.read_number} className="aspect-[2/3] w-14 shrink-0 shadow-sm" />
           <div className="min-w-0 flex-1">
             <h2 className={`${fraunces.className} text-base font-semibold leading-snug text-ink-warm`}>{book.title}</h2>
             <p className="text-xs text-ink-warm-faint">

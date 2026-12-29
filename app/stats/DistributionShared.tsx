@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { coverGradient } from "../shared/coverPalette";
 import { fraunces } from "../shared/fonts";
 import { InfoTooltip } from "../shared/InfoTooltip";
+import { ReadNumberBadge } from "../shared/ReadNumberBadge";
 
 export function pillClass(active: boolean): string {
   return `rounded-full px-3 py-1 text-xs font-medium transition ${
@@ -70,10 +71,10 @@ export function EmptyState({ message }: { message: string }) {
 // <Cover> used on Library/TBR/Rankings, nothing here is meant to be edited,
 // so this skips the edit-pencil overlay entirely rather than wiring up a
 // no-op handler that would look functional but silently do nothing.
-export function CoverThumb({ title, coverUrl }: { title: string; coverUrl: string | null }) {
+export function CoverThumb({ title, coverUrl, readNumber }: { title: string; coverUrl: string | null; readNumber?: number | null }) {
   return (
     <div
-      className={`relative aspect-[2/3] w-8 shrink-0 overflow-hidden rounded ${
+      className={`@container relative aspect-[2/3] w-8 shrink-0 overflow-hidden rounded ${
         coverUrl
           ? "bg-surface-2"
           : `flex items-center justify-center bg-gradient-to-br shadow-sm ring-1 ring-black/10 dark:ring-white/10 ${coverGradient(title)}`
@@ -87,6 +88,7 @@ export function CoverThumb({ title, coverUrl }: { title: string; coverUrl: strin
           {title.charAt(0)}
         </span>
       )}
+      <ReadNumberBadge readNumber={readNumber} />
     </div>
   );
 }

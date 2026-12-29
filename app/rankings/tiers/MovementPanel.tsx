@@ -18,7 +18,7 @@ function shortDate(iso: string): string {
 export function MoveRow({ move }: { move: TierMove }) {
   return (
     <div className="flex items-center gap-2.5 py-1.5">
-      <CoverThumb title={move.title} coverUrl={move.cover_url} className="aspect-[2/3] w-7 shrink-0" />
+      <CoverThumb title={move.title} coverUrl={move.cover_url} readNumber={move.read_number} className="aspect-[2/3] w-7 shrink-0" />
       <OwnerLink href={`/books/${move.book_id}`} className="min-w-0 flex-1 truncate text-sm text-ink-warm hover:underline">
         {move.title}
       </OwnerLink>

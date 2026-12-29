@@ -30,7 +30,7 @@ async function getNarrator(id: number): Promise<{ id: number; name: string; phot
 // (many-to-many) instead of a single books.author_id FK.
 async function getNarratorBooks(userId: string, narratorId: number): Promise<AuthorBook[]> {
   const { rows } = await pool.query<AuthorBook>(
-    `select b.book_id, b.title, b.cover_url, b.score::float8 as score, b.year_read, b.year_released,
+    `select b.book_id, b.title, b.cover_url, b.read_number, b.score::float8 as score, b.year_read, b.year_released,
             b.word_count::float8 as word_count, b.page_count,
             b.avg_pages_per_day::float8 as avg_pages_per_day, b.review, b.legacy_notes,
             to_char(b.date_started, 'YYYY-MM-DD') as date_started,

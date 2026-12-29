@@ -6,7 +6,7 @@ async function getBooks(userId: string): Promise<Book[]> {
   const { rows } = await pool.query<Book>(
     `select b.book_id, b.title, b.author, b.author_id::int as author_id, b.series, b.genre, b.subgenre, b.year_read,
             b.year_released, b.format_raw, b.format_type, b.page_count, b.narrator,
-            b.reread, b.isbn, b.audio_minutes, b.status, b.cover_url, b.review, b.review_shared, b.legacy_notes, b.indie,
+            b.reread, b.read_number, b.read_number_set, b.isbn, b.audio_minutes, b.status, b.cover_url, b.review, b.review_shared, b.legacy_notes, b.indie,
             b.series_number::float8 as series_number,
             b.score::float8 as score,
             b.word_count::float8 as word_count,

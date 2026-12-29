@@ -49,6 +49,7 @@ type FormState = {
   page_count: string;
   narrator: string;
   reread: boolean;
+  read_number_set: string;
   date_started: string;
   date_finished: string;
   isbn: string;
@@ -75,6 +76,7 @@ function toFormState(book: Book): FormState {
     page_count: book.page_count != null ? String(book.page_count) : "",
     narrator: book.narrator ?? "",
     reread: book.reread,
+    read_number_set: book.read_number_set != null ? String(book.read_number_set) : "",
     date_started: book.date_started ?? "",
     date_finished: book.date_finished ?? "",
     isbn: book.isbn ?? "",
@@ -217,6 +219,8 @@ export function EditBookModal({
       page_count: form.page_count.trim() ? Number(form.page_count) : null,
       narrator: form.narrator.trim() || null,
       reread: form.reread,
+      // Blank = worked out from earlier entries; only meaningful on a reread.
+      read_number_set: form.reread && form.read_number_set.trim() ? Number(form.read_number_set) : null,
       date_started: form.date_started || null,
       date_finished: form.date_finished || null,
       isbn: form.isbn.trim() || null,
@@ -586,6 +590,21 @@ export function EditBookModal({
                 />
                 Reread
               </label>
+              {form.reread && (
+                <label className="ml-3 flex items-center gap-1.5 text-xs text-ink-warm-faint" title="Which read this is. Leave blank to count your earlier entries.">
+                  Read #
+                  <input
+                    type="number"
+                    min={1}
+                    step={1}
+                    aria-label="Read number"
+                    className={`${fieldClass()} w-16`}
+                    value={form.read_number_set}
+                    placeholder={String(book.read_number != null && book.read_number >= 2 ? book.read_number : 2)}
+                    onChange={(e) => set("read_number_set", e.target.value)}
+                  />
+                </label>
+              )}
             </div>
           </div>
 

@@ -26,7 +26,7 @@ async function getAuthor(id: number): Promise<{ id: number; name: string; photo_
 
 async function getAuthorBooks(userId: string, authorId: number): Promise<AuthorBook[]> {
   const { rows } = await pool.query<AuthorBook>(
-    `select book_id, title, cover_url, score::float8 as score, year_read, year_released,
+    `select book_id, title, cover_url, read_number, score::float8 as score, year_read, year_released,
             word_count::float8 as word_count, page_count,
             avg_pages_per_day::float8 as avg_pages_per_day, review, legacy_notes,
             to_char(date_started, 'YYYY-MM-DD') as date_started,

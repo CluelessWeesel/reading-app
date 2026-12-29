@@ -70,7 +70,7 @@ export async function getWeeselRows(userId: string): Promise<WeeselRow[]> {
   const { rows } = await pool.query<WeeselRow>(
     `select w.id::int as id, w.year, w.category_id::int as category_id, w.book_id, w.nominee, w.author_or_narrator,
             w.result, w.citation,
-            b.title as book_title, b.cover_url, b.author as book_author, b.author_id::int as book_author_id,
+            b.title as book_title, b.cover_url, b.read_number, b.author as book_author, b.author_id::int as book_author_id,
             b.genre as book_genre, b.format_type as book_format_type,
             a2.id::int as nominee_author_id, a3.id::int as author_or_narrator_author_id,
             -- One per comma-separated name in author_or_narrator, same order

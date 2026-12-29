@@ -48,7 +48,7 @@ export function SwapPicker({
                 selected === b.book_id ? "bg-accent/10" : "hover:bg-hover"
               }`}
             >
-              <CoverThumb title={b.title} coverUrl={b.cover_url} className="aspect-[2/3] w-7 shrink-0" />
+              <CoverThumb title={b.title} coverUrl={b.cover_url} readNumber={b.read_number} className="aspect-[2/3] w-7 shrink-0" />
               <span className="min-w-0 flex-1 truncate text-sm text-ink-warm">{b.title}</span>
             </button>
           ))}

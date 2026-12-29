@@ -31,7 +31,7 @@ function NomineeTile({
       }`}
     >
       {nominee.bookId != null ? (
-        <CoverThumb title={nominee.label} coverUrl={nominee.coverUrl} className="aspect-[2/3] w-20 sm:w-24" />
+        <CoverThumb title={nominee.label} coverUrl={nominee.coverUrl} readNumber={nominee.readNumber} className="aspect-[2/3] w-20 sm:w-24" />
       ) : (
         <AuthorPhoto
           name={nominee.label}
@@ -162,7 +162,7 @@ export function RevealStage({
             <span className="animate-crown-drop text-4xl">🏆</span>
             <div className="mt-3">
               {winner.bookId != null ? (
-                <CoverThumb title={winner.label} coverUrl={winner.coverUrl} className="aspect-[2/3] w-32 shadow-2xl sm:w-40" />
+                <CoverThumb title={winner.label} coverUrl={winner.coverUrl} readNumber={winner.readNumber} className="aspect-[2/3] w-32 shadow-2xl sm:w-40" />
               ) : (
                 <AuthorPhoto
                   name={winner.label}

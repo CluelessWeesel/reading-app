@@ -23,7 +23,7 @@ async function getRankingsData(userId: string, YEARS: number[]): Promise<Record<
   const [rankedRes, unrankedRes, movementsRes] = await Promise.all([
     pool.query<RankedRow & { year: number }>(
       `select br.year, br.rank, br.book_id, br.title, br.score::float8 as score, br.had_star,
-              b.author, b.author_id::int as author_id, b.cover_url
+              b.author, b.author_id::int as author_id, b.cover_url, b.read_number
        from book_rankings br
        left join books b on b.book_id = br.book_id
        where br.user_id = $2 and br.year = any($1)
@@ -31,7 +31,7 @@ async function getRankingsData(userId: string, YEARS: number[]): Promise<Record<
       [YEARS, userId]
     ),
     pool.query<UnrankedRow & { year: number }>(
-      `select b.book_id, b.year_read as year, b.title, b.author, b.author_id::int as author_id, b.cover_url, b.score::float8 as score
+      `select b.book_id, b.year_read as year, b.title, b.author, b.author_id::int as author_id, b.cover_url, b.read_number, b.score::float8 as score
        from books b
        where b.user_id = $2 and b.year_read = any($1)
          and not exists (select 1 from book_rankings br where br.book_id = b.book_id)

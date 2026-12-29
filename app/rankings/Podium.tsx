@@ -19,7 +19,7 @@ function PodiumColumn({
 }) {
   const inner = (
     <>
-      <CoverThumb title={row.title} coverUrl={row.cover_url} className={`aspect-[2/3] ${coverWidth} shadow-lg`} />
+      <CoverThumb title={row.title} coverUrl={row.cover_url} readNumber={row.read_number} className={`aspect-[2/3] ${coverWidth} shadow-lg`} />
       <p className="mt-2 max-w-full truncate text-center text-xs font-medium text-ink-warm">{row.title}</p>
       <p className="max-w-full truncate text-center text-[10px] text-ink-warm-faint">{row.author ?? ""}</p>
       <div

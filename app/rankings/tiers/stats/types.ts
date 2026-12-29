@@ -23,6 +23,7 @@ export type TierStatBook = {
   date_started: string | null;
   date_finished: string | null;
   score: number | null;
+  read_number: number | null;
 };
 
 export type TierMoveFull = {
@@ -33,6 +34,7 @@ export type TierMoveFull = {
   score: number | null;
   from_tier: TierId | null;
   to_tier: TierId;
+  read_number: number | null;
   moved_at: string; // full ISO timestamp (not just date) -- eviction pairing needs the exact instant
 };
 

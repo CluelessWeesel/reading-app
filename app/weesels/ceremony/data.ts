@@ -7,7 +7,7 @@ import type { AuthorOption, CategoryStatus, ConfirmedNominee, WatchedSuggestion,
 export async function getYearFinishedBooks(userId: string, year: number): Promise<YearFinishedBook[]> {
   const { rows } = await pool.query<YearFinishedBook>(
     `select b.book_id, b.title, b.author, b.author_id::int as author_id, a.photo_url as author_photo_url,
-            b.cover_url, b.genre, b.subgenre, b.reread, b.indie, b.format_type, b.narrator, b.series,
+            b.cover_url, b.read_number, b.genre, b.subgenre, b.reread, b.indie, b.format_type, b.narrator, b.series,
             to_char(b.date_finished, 'YYYY-MM-DD') as date_finished
      from books b
      left join authors a on a.id = b.author_id
@@ -147,6 +147,7 @@ type WeeselRowWithLookups = {
   result: "winner" | "nominee";
   citation: string | null;
   cover_url: string | null;
+  read_number: number | null;
   book_title: string | null;
   book_author_id: number | null;
   book_author_photo_url: string | null;
@@ -162,6 +163,7 @@ function toConfirmedNominee(r: WeeselRowWithLookups): ConfirmedNominee {
     bookId: r.book_id,
     authorId: r.book_author_id ?? r.nominee_author_id ?? null,
     coverUrl: r.cover_url,
+    readNumber: r.read_number,
     photoUrl: r.book_author_photo_url ?? r.nominee_author_photo_url ?? null,
   };
 }
@@ -182,7 +184,7 @@ export async function getCategoryStatuses(
     pool.query<WeeselRowWithLookups>(
       `select w.id::int as id, w.category_id::int as category_id, w.book_id, w.nominee, w.author_or_narrator,
               w.result, w.citation,
-              b.cover_url, b.title as book_title,
+              b.cover_url, b.read_number, b.title as book_title,
               b.author_id::int as book_author_id, ba.photo_url as book_author_photo_url,
               na.id::int as nominee_author_id, na.photo_url as nominee_author_photo_url
        from weesels w

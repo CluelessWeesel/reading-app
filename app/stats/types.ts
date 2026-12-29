@@ -9,6 +9,7 @@ export type BookSummary = {
   book_id: number;
   title: string;
   cover_url: string | null;
+  read_number?: number | null;
   year_read: number;
   author: string;
   author_id: number | null;

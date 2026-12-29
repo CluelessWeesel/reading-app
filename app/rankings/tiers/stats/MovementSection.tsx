@@ -133,7 +133,7 @@ export function MovementSection({ moves, books, today }: { moves: TierMoveFull[]
           <div className="divide-y divide-gold">
             {volatility.map((v) => (
               <div key={v.book_id} className="flex items-center gap-2.5 py-1.5">
-                <CoverThumb title={v.title} coverUrl={v.cover_url} />
+                <CoverThumb title={v.title} coverUrl={v.cover_url} readNumber={v.read_number} />
                 <Link href={`/books/${v.book_id}`} className="min-w-0 flex-1 truncate text-sm text-ink-warm hover:underline">
                   {v.title}
                 </Link>
@@ -158,7 +158,7 @@ export function MovementSection({ moves, books, today }: { moves: TierMoveFull[]
           <div className="divide-y divide-gold">
             {evictions.map((e) => (
               <div key={`${e.evictedBookId}-${e.movedAt}`} className="flex items-center gap-2.5 py-1.5">
-                <CoverThumb title={e.evictedTitle} coverUrl={e.evictedCoverUrl} />
+                <CoverThumb title={e.evictedTitle} coverUrl={e.evictedCoverUrl} readNumber={e.evictedReadNumber} />
                 <div className="min-w-0 flex-1">
                   <Link href={`/books/${e.evictedBookId}`} className="block truncate text-sm text-ink-warm hover:underline">
                     {e.evictedTitle}

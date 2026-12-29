@@ -91,6 +91,7 @@ export function FillFlow({
           score: current.score,
           position: 0,
           not_for_tiering: false,
+          read_number: current.read_number,
         });
 
         const next: TierBoardData = { ...prev };
@@ -160,7 +161,7 @@ export function FillFlow({
       </div>
 
       <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
-        <CoverThumb title={current.title} coverUrl={current.cover_url} className="aspect-[2/3] w-48 shadow-2xl sm:w-56" />
+        <CoverThumb title={current.title} coverUrl={current.cover_url} readNumber={current.read_number} className="aspect-[2/3] w-48 shadow-2xl sm:w-56" />
         <h2 className={`${fraunces.className} mt-6 text-2xl font-semibold sm:text-3xl`}>{current.title}</h2>
         {current.author && <p className="mt-1 text-sm opacity-70">{current.author}</p>}
         {current.score != null && <p className="mt-1 text-xs opacity-50">Scored {current.score.toFixed(2)}</p>}

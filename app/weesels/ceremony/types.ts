@@ -5,6 +5,7 @@ export type YearFinishedBook = {
   author_id: number | null;
   author_photo_url: string | null;
   cover_url: string | null;
+  read_number?: number | null;
   genre: string | null;
   subgenre: string | null;
   reread: boolean;
@@ -33,6 +34,8 @@ export type EligibleCandidate = {
   bookId: number | null;
   authorId: number | null;
   coverUrl: string | null;
+  // Which read of the book -- the cover's "#2" badge.
+  readNumber?: number | null;
   photoUrl: string | null;
   // Flagged via the finish ceremony's "Weesels watch?" step -- a shortlist
   // hint, not a functional inclusion (the candidate is already in the pool
@@ -77,6 +80,7 @@ export type ConfirmedNominee = {
   bookId: number | null;
   authorId: number | null;
   coverUrl: string | null;
+  readNumber?: number | null;
   photoUrl: string | null;
 };
 

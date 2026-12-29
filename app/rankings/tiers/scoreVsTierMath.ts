@@ -1,7 +1,7 @@
 import { MAX_TIER_ORDER, TIER_ORDER } from "./movementMath";
 import type { TierId } from "./types";
 
-export type ScoreVsTierRow = { book_id: number; title: string; cover_url: string | null; score: number; tier: TierId };
+export type ScoreVsTierRow = { book_id: number; title: string; cover_url: string | null; score: number; tier: TierId; read_number?: number | null };
 export type Disagreement = ScoreVsTierRow & { scorePercentile: number; tierScore: number; disagreement: number };
 
 // Score percentile: the same rank-based "1 = best" formula used elsewhere

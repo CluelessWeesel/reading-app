@@ -2,6 +2,7 @@ export type AuthorBook = {
   book_id: number;
   title: string;
   cover_url: string | null;
+  read_number?: number | null;
   score: number | null;
   year_read: number;
   year_released: number | null;

@@ -18,6 +18,7 @@ export type WeeselRow = {
   citation: string | null;
   book_title: string | null;
   cover_url: string | null;
+  read_number?: number | null;
   book_author: string | null;
   book_author_id: number | null;
   book_genre: string | null;

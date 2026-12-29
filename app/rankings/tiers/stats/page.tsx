@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 async function getPlacedBooks(userId: string): Promise<TierStatBook[]> {
   const { rows } = await pool.query<TierStatBook>(
-    `select b.book_id, b.title, b.cover_url, bt.tier, bt.not_for_tiering, to_char(bt.placed_at, 'YYYY-MM-DD"T"HH24:MI:SS') as placed_at,
+    `select b.book_id, b.title, b.cover_url, b.read_number, bt.tier, bt.not_for_tiering, to_char(bt.placed_at, 'YYYY-MM-DD"T"HH24:MI:SS') as placed_at,
             b.author, b.author_id::int as author_id, b.series, b.genre, b.format_type,
             b.year_released, b.year_read, b.page_count, b.word_count::float8 as word_count,
             b.avg_pages_per_day::float8 as avg_pages_per_day, b.score::float8 as score,
@@ -41,7 +41,7 @@ async function getSettings(userId: string): Promise<{ capacities: Capacities; fi
 // lookups easy to build in one linear pass.
 async function getAllTierMoves(userId: string): Promise<TierMoveFull[]> {
   const { rows } = await pool.query<TierMoveFull>(
-    `select tm.id, tm.book_id, b.title, b.cover_url, b.score::float8 as score, tm.from_tier, tm.to_tier,
+    `select tm.id, tm.book_id, b.title, b.cover_url, b.read_number, b.score::float8 as score, tm.from_tier, tm.to_tier,
             to_char(tm.moved_at, 'YYYY-MM-DD"T"HH24:MI:SS.US') as moved_at
      from tier_moves tm
      join books b on b.book_id = tm.book_id

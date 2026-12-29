@@ -236,6 +236,7 @@ className="flex min-h-[4.5rem] flex-wrap gap-2 rounded-lg p-1.5">
                   <CoverThumb
                     title={book.title}
                     coverUrl={book.cover_url}
+                    readNumber={book.read_number}
                     className={`aspect-[2/3] w-12 shadow-sm sm:w-14 ${book.not_for_tiering ? "opacity-40 grayscale" : ""} ${
                       selectedId === book.book_id ? "ring-2 ring-accent" : ""
                     }`}

@@ -483,6 +483,7 @@ export function RankingsView({
                     id={row.book_id ?? 0}
                     title={row.title}
                     coverUrl={row.cover_url}
+                    readNumber={row.read_number}
                     onCoverChange={handleCoverChange}
                     apiPath={`/api/books/${row.book_id ?? 0}/cover`}
                     className="aspect-[2/3] w-6 shrink-0"
@@ -535,6 +536,7 @@ export function RankingsView({
                         id={entry.book_id}
                         title={entry.title}
                         coverUrl={entry.cover_url}
+                        readNumber={entry.read_number}
                         onCoverChange={handleCoverChange}
                         apiPath={`/api/books/${entry.book_id}/cover`}
                         className="aspect-[2/3] w-8"

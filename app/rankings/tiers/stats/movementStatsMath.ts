@@ -28,7 +28,7 @@ export function computeClimbersFallers(
   };
 }
 
-export type VolatilityEntry = { book_id: number; title: string; cover_url: string | null; moveCount: number };
+export type VolatilityEntry = { book_id: number; title: string; cover_url: string | null; read_number: number | null; moveCount: number };
 
 // "Most-moved" -- every row in tier_moves for a book counts, whether it was
 // a genuine reclassification or a fresh first entry, since this is asking
@@ -36,7 +36,7 @@ export type VolatilityEntry = { book_id: number; title: string; cover_url: strin
 export function computeVolatility(moves: TierMoveFull[]): VolatilityEntry[] {
   const byBook = new Map<number, VolatilityEntry>();
   for (const m of moves) {
-    const entry = byBook.get(m.book_id) ?? { book_id: m.book_id, title: m.title, cover_url: m.cover_url, moveCount: 0 };
+    const entry = byBook.get(m.book_id) ?? { book_id: m.book_id, title: m.title, cover_url: m.cover_url, read_number: m.read_number, moveCount: 0 };
     entry.moveCount++;
     byBook.set(m.book_id, entry);
   }
@@ -101,6 +101,7 @@ export type Eviction = {
   evictedBookId: number;
   evictedTitle: string;
   evictedCoverUrl: string | null;
+  evictedReadNumber: number | null;
   fromTier: TierId;
   toTier: TierId;
   displacedByBookId: number;
@@ -135,6 +136,7 @@ export function computeEvictions(moves: TierMoveFull[]): Eviction[] {
         evictedBookId: displaced.book_id,
         evictedTitle: displaced.title,
         evictedCoverUrl: displaced.cover_url,
+        evictedReadNumber: displaced.read_number,
         fromTier: displaced.from_tier,
         toTier: displaced.to_tier,
         displacedByBookId: entrant.book_id,

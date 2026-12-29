@@ -29,7 +29,7 @@ function DisagreementList({ title, tone, entries }: { title: string; tone: "up" 
           <div className="divide-y divide-gold">
             {shown.map((d) => (
               <div key={d.book_id} className="flex items-center gap-2.5 py-1.5">
-                <CoverThumb title={d.title} coverUrl={d.cover_url} />
+                <CoverThumb title={d.title} coverUrl={d.cover_url} readNumber={d.read_number} />
                 <Link href={`/books/${d.book_id}`} className="min-w-0 flex-1 truncate text-sm text-ink-warm hover:underline">
                   {d.title}
                 </Link>
@@ -64,7 +64,7 @@ export function ScoreVsTierSection({ books }: { books: TierStatBook[] }) {
     // score, which isn't a real disagreement, just an unjudged book.
     const rows = books
       .filter((b): b is TierStatBook & { score: number } => b.score != null && b.tier !== "holding")
-      .map((b) => ({ book_id: b.book_id, title: b.title, cover_url: b.cover_url, score: b.score, tier: b.tier }));
+      .map((b) => ({ book_id: b.book_id, title: b.title, cover_url: b.cover_url, score: b.score, tier: b.tier, read_number: b.read_number }));
     return computeDisagreements(rows);
   }, [books]);
 

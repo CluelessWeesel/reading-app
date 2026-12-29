@@ -61,6 +61,7 @@ export function CurrentBookAltar({ book }: { book: RightNowBook }) {
       <CoverThumb
         title={book.title}
         coverUrl={book.cover_url}
+        readNumber={book.read_number}
         className="aspect-[2/3] w-32 drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] sm:w-40"
       />
 

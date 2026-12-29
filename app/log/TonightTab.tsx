@@ -175,6 +175,7 @@ export function TonightTab({
                   id={book.book_id}
                   title={book.title}
                   coverUrl={book.cover_url}
+                  readNumber={book.read_number}
                   onCoverChange={onCoverChange}
                   apiPath={`/api/books/${book.book_id}/cover`}
                   className="aspect-[2/3] w-10"

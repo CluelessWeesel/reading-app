@@ -20,6 +20,7 @@ type SharedBook = {
   format_type: string | null;
   page_count: number | null;
   cover_url: string | null;
+  read_number: number | null;
   score: number | null;
   date_started: string | null;
   date_finished: string | null;
@@ -43,7 +44,7 @@ export default async function SharedBookPage({ params }: { params: Promise<{ han
   if (!profile || !(await canView(viewerId, profile.userId, "library"))) notFound();
 
   const { rows } = await pool.query<SharedBook>(
-    `select title, author, series, series_number::float8 as series_number, genre, format_type, page_count, cover_url,
+    `select title, author, series, series_number::float8 as series_number, genre, format_type, page_count, cover_url, read_number,
             score::float8 as score, to_char(date_started, 'YYYY-MM-DD') as date_started,
             to_char(date_finished, 'YYYY-MM-DD') as date_finished, review
      from books
@@ -65,7 +66,7 @@ export default async function SharedBookPage({ params }: { params: Promise<{ han
           </Link>
         </div>
         <div className="grid gap-6 sm:grid-cols-[180px_1fr]">
-          <CoverThumb title={b.title} coverUrl={b.cover_url} className="aspect-[2/3] w-40 shadow-lg sm:w-full" />
+          <CoverThumb title={b.title} coverUrl={b.cover_url} readNumber={b.read_number} className="aspect-[2/3] w-40 shadow-lg sm:w-full" />
           <div>
             <h1 className={`${fraunces.className} text-3xl font-semibold leading-tight text-ink-warm sm:text-4xl`}>{b.title}</h1>
             {b.author && <p className="mt-1 text-lg text-ink-warm-muted">{b.author}</p>}

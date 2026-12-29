@@ -14,12 +14,13 @@ type BoardRow = {
   cover_url: string | null;
   score: number | null;
   not_for_tiering: boolean;
+  read_number: number | null;
 };
 
 async function getBoard(userId: string): Promise<TierBoardData> {
   const { rows } = await pool.query<BoardRow>(
     `select bt.book_id, bt.tier, bt.position, b.title, b.author, b.author_id::int as author_id,
-            b.cover_url, b.score::float8 as score, bt.not_for_tiering
+            b.cover_url, b.score::float8 as score, bt.not_for_tiering, b.read_number
      from book_tiers bt
      join books b on b.book_id = bt.book_id
      where bt.user_id = $1
@@ -37,6 +38,7 @@ async function getBoard(userId: string): Promise<TierBoardData> {
       score: r.score,
       position: r.position,
       not_for_tiering: r.not_for_tiering,
+      read_number: r.read_number,
     });
   }
   return board;
@@ -61,7 +63,7 @@ async function getSettings(userId: string): Promise<{ capacities: Capacities; fi
 // and bias the early placements toward whatever mood that stretch was in.
 async function getUnfilledQueue(userId: string): Promise<QueueBook[]> {
   const { rows } = await pool.query<QueueBook>(
-    `select b.book_id, b.title, b.author, b.cover_url, b.score::float8 as score
+    `select b.book_id, b.title, b.author, b.cover_url, b.score::float8 as score, b.read_number
      from books b
      where b.user_id = $1 and (b.date_finished is not null or b.status = 'read')
        and not exists (select 1 from book_tiers bt where bt.book_id = b.book_id)
@@ -76,7 +78,7 @@ async function getUnfilledQueue(userId: string): Promise<QueueBook[]> {
 // is still a real, recent event worth showing.
 async function getRecentMoves(userId: string, limit = 20): Promise<TierMove[]> {
   const { rows } = await pool.query<TierMove>(
-    `select tm.id, tm.book_id, b.title, b.cover_url, tm.from_tier, tm.to_tier,
+    `select tm.id, tm.book_id, b.title, b.cover_url, b.read_number, tm.from_tier, tm.to_tier,
             to_char(tm.moved_at, 'YYYY-MM-DD') as moved_at, tm.note
      from tier_moves tm
      join books b on b.book_id = tm.book_id
@@ -94,7 +96,7 @@ async function getRecentMoves(userId: string, limit = 20): Promise<TierMove[]> {
 // "climb" in the sense this panel means.
 async function getReclassifications(userId: string): Promise<TierMove[]> {
   const { rows } = await pool.query<TierMove>(
-    `select tm.id, tm.book_id, b.title, b.cover_url, tm.from_tier, tm.to_tier,
+    `select tm.id, tm.book_id, b.title, b.cover_url, b.read_number, tm.from_tier, tm.to_tier,
             to_char(tm.moved_at, 'YYYY-MM-DD') as moved_at, tm.note
      from tier_moves tm
      join books b on b.book_id = tm.book_id

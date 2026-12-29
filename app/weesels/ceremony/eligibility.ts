@@ -37,6 +37,7 @@ function bookCandidate(b: YearFinishedBook, sublabel?: string | null): EligibleC
     bookId: b.book_id,
     authorId: b.author_id,
     coverUrl: b.cover_url,
+    readNumber: b.read_number,
     photoUrl: null,
   };
 }

@@ -52,7 +52,7 @@ export function Bookshelf({ books, rankings }: { books: AuthorBook[]; rankings: 
           return (
             <Link key={book.book_id} href={`/books/${book.book_id}`} className="group flex flex-col gap-1">
               <div className="relative">
-                <CoverThumb title={book.title} coverUrl={book.cover_url} className="aspect-[2/3] w-full" />
+                <CoverThumb title={book.title} coverUrl={book.cover_url} readNumber={book.read_number} className="aspect-[2/3] w-full" />
                 {badge && (
                   <span
                     className="absolute left-1 top-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium shadow-sm"

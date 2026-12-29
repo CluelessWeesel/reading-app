@@ -90,7 +90,7 @@ function NomineeRow({
   // broke hydration ("<a> cannot be a descendant of <a>").
   return (
     <div className="flex items-center gap-3">
-      {row.book_id != null && <CoverThumb title={title} coverUrl={row.cover_url} className="aspect-[2/3] w-9" />}
+      {row.book_id != null && <CoverThumb title={title} coverUrl={row.cover_url} readNumber={row.read_number} className="aspect-[2/3] w-9" />}
       <div className="min-w-0">
         {row.book_id != null ? (
           <OwnerLink href={`/books/${row.book_id}`} className="block truncate text-sm text-ink-warm hover:underline">
@@ -168,6 +168,7 @@ export function CategoryBlock({
             <CoverThumb
               title={winnerTitle as string}
               coverUrl={winner.cover_url}
+              readNumber={winner.read_number}
               className="aspect-[2/3] w-16 shrink-0"
             />
           )}
