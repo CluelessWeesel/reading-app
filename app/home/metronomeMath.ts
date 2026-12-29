@@ -77,10 +77,12 @@ function computeAnnotation(rollingSeries: MetronomePoint[], cruise: number, toda
 // average -- the "are we, right now, reading at our own normal pace"
 // question.
 export function computeMetronome(
-  dailyRows: { date: string; pages: number }[],
+  allRows: { date: string; pages: number; estimated?: boolean }[],
   cruise: number,
   today: string
 ): Metronome | null {
+  // Real logs only: an estimated day (migration 0052) is an even spread.
+  const dailyRows = allRows.filter((r) => !r.estimated);
   if (cruise <= 0 || dailyRows.length === 0) return null;
 
   const earliestDate = dailyRows.reduce((min, r) => (r.date < min ? r.date : min), dailyRows[0].date);

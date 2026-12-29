@@ -34,6 +34,14 @@ function monthLabel(key: string): string {
 // with zero reading is simply absent, not present with pages=0. Rolling
 // windows and streaks need every calendar day accounted for, so this fills
 // the gaps before either kind of computation touches the series.
+// Day-by-day habit records (peak day, best week, streaks, silences, 100-page
+// days, New Year's) only look at days actually logged -- an estimated day
+// (migration 0052) is an even spread, not a real day's reading. Totals
+// (best month, monument year) still count them.
+function loggedRows(ctx: RecordContext): DailyRow[] {
+  return ctx.dailyRows.filter((r) => !r.estimated);
+}
+
 function buildDenseSeries(dailyRows: DailyRow[], start: string, end: string): DailyRow[] {
   const byDate = new Map(dailyRows.map((r) => [r.date, r.pages]));
   const series: DailyRow[] = [];
@@ -80,14 +88,15 @@ function theSlowBurn(ctx: RecordContext): RecordResult {
 }
 
 export function peakDay(ctx: RecordContext): RecordResult {
-  if (ctx.dailyRows.length === 0) return NO;
-  const best = ctx.dailyRows.reduce((a, b) => (b.pages > a.pages ? b : a));
+  const rows = loggedRows(ctx);
+  if (rows.length === 0) return NO;
+  const best = rows.reduce((a, b) => (b.pages > a.pages ? b : a));
   if (best.pages <= 0) return NO;
   return { ok: true, holder: formatDateShort(best.date), value: fmtPages(best.pages) };
 }
 
 function goldenWeek(ctx: RecordContext): RecordResult {
-  const rows = buildDenseSeries(ctx.dailyRows, ctx.start, ctx.end);
+  const rows = buildDenseSeries(loggedRows(ctx), ctx.start, ctx.end);
   if (rows.length < 7) return NO;
   let bestSum = -1;
   let bestStart = 0;
@@ -167,7 +176,7 @@ function monumentYear(ctx: RecordContext): RecordResult {
 }
 
 function ironStreak(ctx: RecordContext): RecordResult {
-  const series = buildDenseSeries(ctx.dailyRows, ctx.start, ctx.end);
+  const series = buildDenseSeries(loggedRows(ctx), ctx.start, ctx.end);
   let bestLen = 0;
   let bestStart = "";
   let bestEnd = "";
@@ -197,7 +206,7 @@ function ironStreak(ctx: RecordContext): RecordResult {
 // The anti-record: longest run of inactivity BETWEEN two logged reading
 // days (not counting the unbounded ends of the whole history).
 function theGreatSilence(ctx: RecordContext): RecordResult {
-  const activeDates = ctx.dailyRows.filter((r) => r.pages > 0).map((r) => r.date).sort();
+  const activeDates = loggedRows(ctx).filter((r) => r.pages > 0).map((r) => r.date).sort();
   if (activeDates.length < 2) return NO;
   let bestGap = -1;
   let bestStart = "";
@@ -220,12 +229,12 @@ function theGreatSilence(ctx: RecordContext): RecordResult {
 
 function centuryClub(ctx: RecordContext): RecordResult {
   if (ctx.year != null) {
-    const count = ctx.dailyRows.filter((r) => r.pages >= 100).length;
+    const count = loggedRows(ctx).filter((r) => r.pages >= 100).length;
     if (count === 0) return NO;
     return { ok: true, holder: `${count} day${count === 1 ? "" : "s"}`, value: "≥100 pages" };
   }
   const byYear = new Map<string, number>();
-  for (const r of ctx.dailyRows) {
+  for (const r of loggedRows(ctx)) {
     if (r.pages < 100) continue;
     const y = r.date.slice(0, 4);
     byYear.set(y, (byYear.get(y) ?? 0) + 1);
@@ -259,7 +268,7 @@ export function computeOpenerCloser(books: BookSummary[]): { opener: RecordResul
 function newYearsDiscipline(ctx: RecordContext): RecordResult {
   let jan1 = 0;
   let dec31 = 0;
-  for (const r of ctx.dailyRows) {
+  for (const r of loggedRows(ctx)) {
     if (r.date.endsWith("-01-01")) jan1 += r.pages;
     if (r.date.endsWith("-12-31")) dec31 += r.pages;
   }

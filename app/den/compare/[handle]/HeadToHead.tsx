@@ -24,6 +24,7 @@ import type { TasteMatch } from "../../overlapMath";
 const ME = { text: "text-accent-blue", bg: "bg-accent-blue", varName: "--accent-blue" };
 const THEM = { text: "text-accent-coral", bg: "bg-accent-coral", varName: "--accent-coral" };
 const MONTHS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 type Side = { name: string; data: StatsData };
 
@@ -207,6 +208,10 @@ function PeriodBars({ mine, theirs, me, them, byYear }: { mine: ReturnType<typeo
     else if (theirs[i].pages > p.pages) theirWins++;
   });
   const unit = byYear ? "year" : "month";
+  // Which month/year is pointed at (or tapped) -- named, with both totals,
+  // in the line above the bars.
+  const [hovered, setHovered] = useState<number | null>(null);
+  const active = hovered != null ? { mine: mine[hovered], theirs: theirs[hovered] } : null;
 
   return (
     <CompareSection
@@ -219,10 +224,30 @@ function PeriodBars({ mine, theirs, me, them, byYear }: { mine: ReturnType<typeo
             : `${myWins > theirWins ? me : them} out-read the other in ${Math.max(myWins, theirWins)} of ${myWins + theirWins} ${unit}s.`
       }
     >
-      <div className="flex h-40 items-end gap-1 sm:gap-2">
+      <p className="mb-2 h-4 text-xs text-ink-warm-faint">
+        {active ? (
+          <>
+            <span className="font-medium text-ink-warm">{byYear ? active.mine.key : MONTH_NAMES[Number(active.mine.key)]}</span>
+            {" · "}
+            <span className={ME.text}>{me} {fmt(active.mine.pages)}</span>
+            {" · "}
+            <span className={THEM.text}>{them} {fmt(active.theirs.pages)}</span> pages
+          </>
+        ) : (
+          `Point at a ${unit} to see both totals.`
+        )}
+      </p>
+      <div className="flex h-40 items-end gap-1 sm:gap-2" onMouseLeave={() => setHovered(null)}>
         {mine.map((p, i) => (
-          <div key={p.key} className="flex h-full flex-1 flex-col items-center">
-            <div className="flex w-full flex-1 items-end justify-center gap-px sm:gap-0.5" title={`${me}: ${fmt(p.pages)} · ${them}: ${fmt(theirs[i].pages)} pages`}>
+          <div
+            key={p.key}
+            onMouseEnter={() => setHovered(i)}
+            onClick={() => setHovered((h) => (h === i ? null : i))}
+            className={`flex h-full flex-1 cursor-default flex-col items-center transition-opacity ${
+              hovered != null && hovered !== i ? "opacity-40" : ""
+            }`}
+          >
+            <div className="flex w-full flex-1 items-end justify-center gap-px sm:gap-0.5">
               <div className={`w-1/2 rounded-t ${ME.bg}`} style={{ height: `${(p.pages / max) * 100}%` }} />
               <div className={`w-1/2 rounded-t ${THEM.bg}`} style={{ height: `${(theirs[i].pages / max) * 100}%` }} />
             </div>

@@ -1,4 +1,6 @@
-export type DailyRow = { date: string; pages: number };
+// estimated: filled in for history that was never logged (migration 0052) --
+// counts for page totals and pace, never for habit stats (streaks etc.).
+export type DailyRow = { date: string; pages: number; estimated?: boolean };
 // book_id is present whenever the row came through the /log flow (see
 // migration 0008) -- that's what makes both the format split (join to
 // books.format_type) and per-book records (The Possession) possible.

@@ -23,8 +23,8 @@ async function getRecapContext(userId: string): Promise<RecapContext> {
        where user_id = $1`,
       [userId]
     ),
-    pool.query<{ date: string; pages: number }>(
-      `select to_char(date, 'YYYY-MM-DD') as date, sum(pages)::int as pages
+    pool.query<{ date: string; pages: number; estimated: boolean }>(
+      `select to_char(date, 'YYYY-MM-DD') as date, sum(pages)::int as pages, bool_and(estimated) as estimated
        from daily_reading
        where user_id = $1
        group by date
@@ -125,8 +125,8 @@ async function getWrappedContext(userId: string): Promise<WrappedContext> {
           [userId]
         ),
       ]),
-      pool.query<{ date: string; pages: number }>(
-        `select to_char(date, 'YYYY-MM-DD') as date, sum(pages)::int as pages from daily_reading
+      pool.query<{ date: string; pages: number; estimated: boolean }>(
+        `select to_char(date, 'YYYY-MM-DD') as date, sum(pages)::int as pages, bool_and(estimated) as estimated from daily_reading
          where user_id = $1 group by date order by date asc`,
         [userId]
       ),

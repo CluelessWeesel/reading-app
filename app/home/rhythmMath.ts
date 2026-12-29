@@ -8,7 +8,8 @@ export type RhythmNight = { date: string; pages: number; isToday: boolean; isBes
 // one either way). isBest marks the single highest night, not ties, so at
 // most one bar ever gets the full-accent treatment.
 export function computeRhythm(dailyRows: DailyRow[], today: string): RhythmNight[] {
-  const byDate = new Map(dailyRows.map((r) => [r.date, r.pages]));
+  // Real nights only -- an estimated day (migration 0052) wasn't logged.
+  const byDate = new Map(dailyRows.filter((r) => !r.estimated).map((r) => [r.date, r.pages]));
   const nights: { date: string; pages: number }[] = [];
   for (let i = 13; i >= 0; i--) {
     const date = addIsoDays(today, -i);

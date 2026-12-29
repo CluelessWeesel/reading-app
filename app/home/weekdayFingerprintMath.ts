@@ -35,10 +35,11 @@ function buildDiagnosis(bestDay: string, worstDay: string, bestAvg: number, wors
 // something was actually logged -- see recordsMath.ts's buildDenseSeries
 // note -- so this is an average over logged days, not every calendar day).
 export function computeWeekdayFingerprint(
-  dailyRows: { date: string; pages: number }[],
+  dailyRows: { date: string; pages: number; estimated?: boolean }[],
   year: number
 ): WeekdayFingerprint | null {
-  const yearRows = dailyRows.filter((r) => r.date.startsWith(String(year)));
+  // Real logs only: an estimated day (migration 0052) is an even spread.
+  const yearRows = dailyRows.filter((r) => r.date.startsWith(String(year)) && !r.estimated);
   // Needs a couple of instances of most weekdays to mean anything --
   // otherwise one big Tuesday session would crown "Tuesday" off a sample
   // size of one.

@@ -8,7 +8,7 @@ import type { BookSummary, DailyRow, FormatDailyRow, Goal, SeriesParent, TbrEntr
 
 async function getDailyRows(userId: string, startDate: string, today: string): Promise<DailyRow[]> {
   const { rows } = await pool.query<DailyRow>(
-    `select to_char(date, 'YYYY-MM-DD') as date, sum(pages)::int as pages
+    `select to_char(date, 'YYYY-MM-DD') as date, sum(pages)::int as pages, bool_and(estimated) as estimated
      from daily_reading
      where user_id = $3 and date between $1 and $2
      group by date

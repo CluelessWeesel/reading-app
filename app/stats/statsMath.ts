@@ -191,7 +191,8 @@ export function computeScopeData({
   const totalPages = series.length > 0 ? series[series.length - 1].cumulative : 0;
   const readingDays = series.filter((s) => s.pages > 0).length;
 
-  const activeDates = new Set(dailyRows.filter((r) => r.pages > 0).map((r) => r.date));
+  // Streaks are a habit: only days actually logged, never estimated ones.
+  const activeDates = new Set(dailyRows.filter((r) => r.pages > 0 && !r.estimated).map((r) => r.date));
   const bestStreak = computeBestStreak(activeDates, start, end);
   const isCurrentYearScope = scope.kind === "year" && scope.year === currentYear;
   const currentStreak = isCurrentYearScope ? computeCurrentStreak(activeDates, today) : null;

@@ -46,7 +46,8 @@ export type RecapBook = {
   date_finished: string | null;
 };
 
-export type DailyRow = { date: string; pages: number };
+// estimated: see app/stats/types.ts DailyRow (migration 0052).
+export type DailyRow = { date: string; pages: number; estimated?: boolean };
 export type FormatDailyRow = { date: string; pages: number; format_type: string | null };
 export type RankingRow = { book_id: number; rank: number; total: number };
 export type WeeselsRow = { book_id: number; category: string };
@@ -305,7 +306,10 @@ export function computePace(dailyRows: DailyRow[], period: string): PaceStat | n
   const monthPages = pagesInRange(dailyRows, start, end);
   if (monthPages === 0) return null;
 
-  const activeDates = new Set(dailyRows.filter((r) => r.pages > 0 && r.date >= start && r.date <= end).map((r) => r.date));
+  // A streak is a habit: estimated days (migration 0052) don't count.
+  const activeDates = new Set(
+    dailyRows.filter((r) => r.pages > 0 && !r.estimated && r.date >= start && r.date <= end).map((r) => r.date)
+  );
   let longestStreak = 0;
   let current = 0;
   for (let d = 1; d <= daysInMonth; d++) {
