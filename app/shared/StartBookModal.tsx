@@ -9,6 +9,7 @@ import { CatalogSearch, type CatalogBook } from "./CatalogSearch";
 import { CoverThumb } from "./CoverThumb";
 import { useAutoWordCount } from "./AutoWordsContext";
 import { AudioLengthField } from "./AudioLengthField";
+import { useLockBodyScroll } from "./useLockBodyScroll";
 
 type TbrOption = {
   id: number;
@@ -55,6 +56,7 @@ export function StartBookModal({
   onStarted: () => void;
   onTbrEntryConsumed?: (tbrId: number) => void;
 }) {
+  useLockBodyScroll();
   const [mode, setMode] = useState<"tbr" | "new">("tbr");
   const [tbrOptions, setTbrOptions] = useState<TbrOption[] | null>(null);
   const [selectedTbr, setSelectedTbr] = useState<TbrOption | null>(initialTbrEntry);
@@ -217,12 +219,12 @@ export function StartBookModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-black/40 p-4"
       onClick={onClose}
       role="presentation"
     >
       <div
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-gold bg-surface-3 p-6 shadow-lg"
+        className="mx-auto my-4 w-full max-w-lg rounded-xl border border-gold bg-surface-3 p-6 shadow-lg sm:my-10"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

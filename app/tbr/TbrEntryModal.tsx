@@ -8,6 +8,7 @@ import type { TbrEntry } from "./types";
 import { useAutoWordCount } from "../shared/AutoWordsContext";
 import { CatalogSearch, type CatalogBook } from "../shared/CatalogSearch";
 import { AudioLengthField } from "../shared/AudioLengthField";
+import { useLockBodyScroll } from "../shared/useLockBodyScroll";
 
 function toGatewayValue(entry: TbrEntry | null): GatewayValue {
   return {
@@ -106,6 +107,7 @@ export function TbrEntryModal({
   onSaved: (entry: TbrEntry) => void;
   onDeleted: (id: number) => void;
 }) {
+  useLockBodyScroll();
   const [form, setForm] = useState<FormState>(() => toFormState(entry));
   const autoWords = useAutoWordCount(form.word_count, (v) => setForm((f) => ({ ...f, word_count: v })));
   // A new entry starts with the LibriDen-wide search so the title and author
@@ -213,12 +215,12 @@ export function TbrEntryModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-black/40 p-4"
       onClick={onClose}
       role="presentation"
     >
       <div
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-gold bg-surface-3 p-6 shadow-lg"
+        className="mx-auto my-4 w-full max-w-lg rounded-xl border border-gold bg-surface-3 p-6 shadow-lg sm:my-10"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"

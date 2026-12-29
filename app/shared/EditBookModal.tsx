@@ -13,6 +13,7 @@ import { GatewayPicker, type GatewayValue, type ResolvedGatewayBook } from "./Ga
 import type { Book } from "./bookTypes";
 import { useAutoWordCount } from "./AutoWordsContext";
 import { AudioLengthField } from "./AudioLengthField";
+import { useLockBodyScroll } from "./useLockBodyScroll";
 
 function toGatewayValue(book: Book): GatewayValue {
   return {
@@ -147,6 +148,7 @@ export function EditBookModal({
   onSaved: (book: Book) => void;
   onDeleted?: (bookId: number) => void;
 }) {
+  useLockBodyScroll();
   const [form, setForm] = useState<FormState>(() => toFormState(book));
   const autoWords = useAutoWordCount(form.word_count, (v) => setForm((f) => ({ ...f, word_count: v })));
   const [error, setError] = useState<string | null>(null);
@@ -300,12 +302,12 @@ export function EditBookModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-black/40 p-4"
       onClick={onClose}
       role="presentation"
     >
       <div
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-gold bg-surface-3 p-6 shadow-lg"
+        className="mx-auto my-4 w-full max-w-2xl rounded-xl border border-gold bg-surface-3 p-6 shadow-lg sm:my-10"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
