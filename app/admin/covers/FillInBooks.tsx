@@ -15,8 +15,11 @@ const MISSING_LABELS: [MissingKey, string][] = [
   ["cover", "Cover"],
   ["genre", "Genre"],
   ["subgenre", "Subgenre"],
+  ["seriesNumber", "Series #"],
+  ["year", "Year"],
   ["dates", "Dates"],
   ["format", "Format"],
+  ["narrator", "Narrator"],
   ["pages", "Pages"],
   ["words", "Words"],
 ];
@@ -28,7 +31,7 @@ const chipClass = (on: boolean) =>
 
 const looksLikeUrl = (s: string) => /^https?:\/\/\S+$/.test(s.trim());
 
-type CopyForm = { dateStarted: string; dateFinished: string; formatType: string; formatRaw: string };
+type CopyForm = { dateStarted: string; dateFinished: string; formatType: string; formatRaw: string; narrator: string };
 
 function CopyRow({ copy, form, onChange }: { copy: FillInCopy; form: CopyForm; onChange: (f: CopyForm) => void }) {
   const set = (k: keyof CopyForm, v: string) => onChange({ ...form, [k]: v });
@@ -76,6 +79,12 @@ function CopyRow({ copy, form, onChange }: { copy: FillInCopy; form: CopyForm; o
           Detail
           <input className={fieldClass()} list="fill-in-raws" placeholder="Kindle, Audible…" value={form.formatRaw} onChange={(e) => set("formatRaw", e.target.value)} />
         </label>
+        {form.formatType === "audio" && (
+          <label className="col-span-2 text-[11px] text-ink-warm-faint">
+            Narrator
+            <input className={fieldClass()} list="fill-in-narrators" placeholder="Separate several with commas" value={form.narrator} onChange={(e) => set("narrator", e.target.value)} />
+          </label>
+        )}
       </div>
     </div>
   );
@@ -102,11 +111,15 @@ function FillInModal({
   const [estimate, setEstimate] = useState(false);
   const [series, setSeries] = useState(book.series ?? "");
   const [seriesNumber, setSeriesNumber] = useState(book.seriesNumber != null ? String(book.seriesNumber) : "");
+  const [year, setYear] = useState(book.yearReleased != null ? String(book.yearReleased) : "");
   const [copies, setCopies] = useState<Record<number, CopyForm>>(() =>
     Object.fromEntries(
       book.copies
         .filter((c) => c.kind === "book")
-        .map((c) => [c.id, { dateStarted: c.dateStarted ?? "", dateFinished: c.dateFinished ?? "", formatType: c.formatType ?? "", formatRaw: c.formatRaw ?? "" }])
+        .map((c) => [
+          c.id,
+          { dateStarted: c.dateStarted ?? "", dateFinished: c.dateFinished ?? "", formatType: c.formatType ?? "", formatRaw: c.formatRaw ?? "", narrator: c.narrator ?? "" },
+        ])
     )
   );
   const [busy, setBusy] = useState(false);
@@ -138,6 +151,8 @@ function FillInModal({
         subgenre: subgenre.trim() !== (book.subgenre ?? "") ? subgenre.trim() : null,
         series: series.trim() !== (book.series ?? "") ? series.trim() : null,
         series_number: seriesNumber !== (book.seriesNumber != null ? String(book.seriesNumber) : "") ? seriesNumber || null : null,
+        // Fills only the copies without a year, so it's sent only when some are.
+        year_released: book.missing.year ? year || null : null,
         page_count: book.pageCount ? null : pages || null,
         word_count: estimate ? null : words || null,
         estimate_words: estimate,
@@ -147,6 +162,7 @@ function FillInModal({
           date_finished: f.dateFinished || null,
           format_type: f.formatType || null,
           format_raw: f.formatRaw.trim() || null,
+          narrator: f.formatType === "audio" ? f.narrator.trim() || null : null,
         })),
       }),
     });
@@ -200,6 +216,12 @@ function FillInModal({
             Number in series
             <input type="number" min={0} step="any" className={fieldClass()} value={seriesNumber} onChange={(e) => setSeriesNumber(e.target.value)} />
           </label>
+          {book.missing.year && (
+            <label className={modalLabelClass()}>
+              Year released
+              <input type="number" step={1} className={fieldClass()} value={year} onChange={(e) => setYear(e.target.value)} />
+            </label>
+          )}
           {!book.pageCount && (
             <label className={modalLabelClass()}>
               Pages
@@ -310,6 +332,11 @@ export function FillInBooks({ groups, options, onSaved }: { groups: FillInGroup[
     <>
       <datalist id="fill-in-series">
         {options.series.map((s) => (
+          <option key={s} value={s} />
+        ))}
+      </datalist>
+      <datalist id="fill-in-narrators">
+        {options.narrators.map((s) => (
           <option key={s} value={s} />
         ))}
       </datalist>

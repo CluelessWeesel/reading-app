@@ -4,7 +4,8 @@ import { setMasterCover } from "@/lib/masterCovers";
 import type { SubgenreUse } from "@/app/shared/SubgenreInput";
 
 // Admin "Fill in books" (/admin/covers): every book on any account with a
-// gap -- cover, genre, subgenre, pages, words, dates or format -- filled in on
+// gap -- cover, genre, subgenre, series number, year, pages, words, dates,
+// format or an audiobook's narrator -- filled in on
 // the reader's behalf. Book-wide details once per book, each reader's own
 // dates and format per copy. Books are matched across accounts by
 // book_key(title, author), like master covers.
@@ -18,6 +19,7 @@ export type FillInCopy = {
   dateFinished: string | null;
   formatType: string | null;
   formatRaw: string | null;
+  narrator: string | null;
 };
 
 export type FillInGroup = {
@@ -29,13 +31,25 @@ export type FillInGroup = {
   subgenre: string | null;
   series: string | null;
   seriesNumber: number | null;
+  yearReleased: number | null;
   pageCount: number | null;
   wordCount: number | null;
   copies: FillInCopy[];
-  missing: { cover: boolean; genre: boolean; subgenre: boolean; pages: boolean; words: boolean; format: boolean; dates: boolean };
+  missing: {
+    cover: boolean;
+    genre: boolean;
+    subgenre: boolean;
+    seriesNumber: boolean;
+    year: boolean;
+    pages: boolean;
+    words: boolean;
+    format: boolean;
+    dates: boolean;
+    narrator: boolean;
+  };
 };
 
-export type FillInOptions = { genres: string[]; subgenres: SubgenreUse[]; formatRaws: string[]; series: string[] };
+export type FillInOptions = { genres: string[]; subgenres: SubgenreUse[]; formatRaws: string[]; series: string[]; narrators: string[] };
 
 type CopyRow = {
   kind: "book" | "tbr";
@@ -56,6 +70,8 @@ type CopyRow = {
   date_finished: string | null;
   format_type: string | null;
   format_raw: string | null;
+  year_released: number | null;
+  narrator: string | null;
 };
 
 // Every book with anything missing, with all its copies (so the pop-up shows
@@ -65,12 +81,12 @@ export async function getFillInGroups(): Promise<FillInGroup[]> {
     `select 'book' as kind, b.book_id as id, p.display_name as who, book_key(b.title, b.author) as k, b.title, b.author,
             b.cover_url, b.genre, b.subgenre, b.series, b.series_number::float8 as series_number, b.page_count, b.word_count, b.status,
             to_char(b.date_started, 'YYYY-MM-DD') as date_started, to_char(b.date_finished, 'YYYY-MM-DD') as date_finished,
-            b.format_type, b.format_raw
+            b.format_type, b.format_raw, b.year_released, b.narrator
      from books b join profiles p on p.user_id = b.user_id
      where nullif(trim(b.author), '') is not null and upper(coalesce(b.status, '')) <> 'DNF'
      union all
      select 'tbr', t.id::int, p.display_name, book_key(t.title, t.author), t.title, t.author,
-            t.cover_url, t.genre, t.subgenre, null, null, t.page_count, t.word_count, null, null, null, null, null
+            t.cover_url, t.genre, t.subgenre, null, null, t.page_count, t.word_count, null, null, null, null, null, null, null
      from tbr t join profiles p on p.user_id = t.user_id
      where nullif(trim(t.author), '') is not null
      order by 6, 3`
@@ -86,10 +102,16 @@ export async function getFillInGroups(): Promise<FillInGroup[]> {
       cover: copies.some((c) => !c.cover_url),
       genre: copies.some((c) => !c.genre),
       subgenre: copies.some((c) => !c.subgenre),
+      // In a series but no number (a missing series can't be told apart
+      // from a standalone, so it isn't a gap).
+      seriesNumber: books.some((c) => !!c.series && c.series_number == null),
+      // Library copies only -- the TBR has no year column.
+      year: books.some((c) => c.year_released == null),
       pages: copies.some((c) => !c.page_count),
       words: copies.some((c) => !c.word_count),
       format: books.some((c) => !c.format_type),
       dates: books.some((c) => !c.date_started || (c.status !== "reading" && !c.date_finished)),
+      narrator: books.some((c) => c.format_type === "audio" && !c.narrator),
     };
     if (!Object.values(missing).some(Boolean)) continue;
     const first = <T,>(f: (c: CopyRow) => T | null) => copies.map(f).find((v) => v != null && v !== "") ?? null;
@@ -102,6 +124,7 @@ export async function getFillInGroups(): Promise<FillInGroup[]> {
       subgenre: first((c) => c.subgenre),
       series: first((c) => c.series),
       seriesNumber: first((c) => c.series_number),
+      yearReleased: first((c) => c.year_released),
       pageCount: first((c) => c.page_count),
       wordCount: first((c) => c.word_count),
       copies: copies.map((c) => ({
@@ -113,6 +136,7 @@ export async function getFillInGroups(): Promise<FillInGroup[]> {
         dateFinished: c.date_finished,
         formatType: c.format_type,
         formatRaw: c.format_raw,
+        narrator: c.narrator,
       })),
       missing,
     });
@@ -121,7 +145,7 @@ export async function getFillInGroups(): Promise<FillInGroup[]> {
 }
 
 export async function getFillInOptions(): Promise<FillInOptions> {
-  const [genres, subgenres, raws, series] = await Promise.all([
+  const [genres, subgenres, raws, series, narrators] = await Promise.all([
     pool.query<{ v: string }>(`select genre as v from genres order by genre`),
     pool.query<SubgenreUse>(
       `select genre, subgenre, count(*)::int as n
@@ -131,12 +155,14 @@ export async function getFillInOptions(): Promise<FillInOptions> {
     ),
     pool.query<{ v: string }>(`select distinct format_raw as v from books where nullif(trim(format_raw), '') is not null order by 1`),
     pool.query<{ v: string }>(`select distinct series as v from books where nullif(trim(series), '') is not null order by 1`),
+    pool.query<{ v: string }>(`select distinct trim(narrator) as v from books where nullif(trim(narrator), '') is not null order by 1`),
   ]);
   return {
     genres: genres.rows.map((r) => r.v),
     subgenres: subgenres.rows,
     formatRaws: raws.rows.map((r) => r.v),
     series: series.rows.map((r) => r.v),
+    narrators: narrators.rows.map((r) => r.v),
   };
 }
 
@@ -148,17 +174,18 @@ export type FillInSave = {
   subgenre: string | null;
   series: string | null;
   seriesNumber: number | null;
+  yearReleased: number | null;
   pageCount: number | null;
   wordCount: number | null;
   // Fill blank word counts from each copy's own pages, 300-330 words a page.
   estimateWords: boolean;
-  copies: { id: number; dateStarted: string | null; dateFinished: string | null; formatType: string | null; formatRaw: string | null }[];
+  copies: { id: number; dateStarted: string | null; dateFinished: string | null; formatType: string | null; formatRaw: string | null; narrator: string | null }[];
 };
 
 export class FillInError extends Error {}
 
 // Book-wide fields go on every copy (genre, subgenre and series replace what's
-// there; pages and words only fill blanks -- each reader keeps their own
+// there; year, pages and words only fill blanks -- each reader keeps their own
 // edition's -- with a 300-330 words-a-page estimate where words are blank and
 // pages were just given, or on request). Per-copy fields only touch that copy, and only the
 // library copies of this book. Blank inputs never clear anything.
@@ -189,6 +216,9 @@ export async function saveFillIn(s: FillInSave): Promise<void> {
       `update books set series = coalesce($2, series), series_number = coalesce($3, series_number) where book_key(title, author) = $1`,
       [key, s.series, s.seriesNumber]
     );
+    if (s.yearReleased != null) {
+      await client.query(`update books set year_released = coalesce(year_released, $2) where book_key(title, author) = $1`, [key, s.yearReleased]);
+    }
 
     for (const c of s.copies) {
       if (c.dateStarted && c.dateFinished && c.dateStarted > c.dateFinished) throw new FillInError("A start date is after its finish date.");
@@ -197,9 +227,10 @@ export async function saveFillIn(s: FillInSave): Promise<void> {
         `update books set date_started = coalesce($2::date, date_started),
                 date_finished = case when status = 'reading' then date_finished else coalesce($3::date, date_finished) end,
                 year_read = case when status <> 'reading' and $3::date is not null then extract(year from $3::date)::int else year_read end,
-                format_type = coalesce($4, format_type), format_raw = coalesce($5, format_raw)
+                format_type = coalesce($4, format_type), format_raw = coalesce($5, format_raw),
+                narrator = coalesce($7, narrator)
          where book_id = $1 and book_key(title, author) = $6`,
-        [c.id, c.dateStarted, c.dateFinished, c.formatType, c.formatRaw, key]
+        [c.id, c.dateStarted, c.dateFinished, c.formatType, c.formatRaw, key, c.narrator]
       );
       if (!rowCount) throw new FillInError("A copy of this book has changed -- reload and try again.");
     }

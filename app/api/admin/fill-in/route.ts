@@ -29,6 +29,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Series number must be a number." }, { status: 400 });
   }
 
+  const year = body?.year_released == null || body.year_released === "" ? null : Number(body.year_released);
+  // Negative for BC (ancient classics).
+  if (year != null && !(Number.isInteger(year) && year >= -3000 && year <= new Date().getFullYear() + 5)) {
+    return NextResponse.json({ error: "Year released must be a year." }, { status: 400 });
+  }
+
   const copies = Array.isArray(body?.copies) ? body.copies : [];
   const save: FillInSave = {
     title,
@@ -38,6 +44,7 @@ export async function POST(request: NextRequest) {
     subgenre: text(body?.subgenre),
     series: text(body?.series),
     seriesNumber,
+    yearReleased: year,
     pageCount: pages,
     wordCount: words,
     estimateWords: body?.estimate_words === true,
@@ -49,6 +56,7 @@ export async function POST(request: NextRequest) {
         dateFinished: date(c.date_finished),
         formatType: text(c.format_type),
         formatRaw: text(c.format_raw),
+        narrator: text(c.narrator),
       })),
   };
 
