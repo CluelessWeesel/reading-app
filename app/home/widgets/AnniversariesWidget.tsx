@@ -28,7 +28,7 @@ export function AnniversariesWidget({ anniversaries }: { anniversaries: Annivers
             <Link href={`/books/${a.bookId}`} className="text-ink-warm hover:underline">
               {a.title}
             </Link>{" "}
-            {a.yearsAgo} year{a.yearsAgo === 1 ? "" : "s"} ago today
+            {a.yearsAgo} year{a.yearsAgo === 1 ? "" : "s"} ago {a.when}
           </li>
         ))}
       </ul>

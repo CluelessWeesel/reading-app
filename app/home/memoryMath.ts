@@ -14,54 +14,74 @@ export function excerpt(text: string): string {
   return trimmed.length > MAX_CHARS ? `${trimmed.slice(0, MAX_CHARS).trimEnd()}…` : trimmed;
 }
 
-export type OnThisDayEntry = { bookId: number; title: string; year: number };
+// daysAway: when this year's anniversary falls relative to today -- 0 is
+// today, -1 yesterday, 2 the day after tomorrow -- so the widgets can say
+// so instead of calling everything in the window "today"; `when` is that
+// in words (anniversaryDayLabel).
+export type OnThisDayEntry = { bookId: number; title: string; year: number; daysAway: number; when: string };
 
-export type Anniversary = { bookId: number; title: string; yearsAgo: number };
+export type Anniversary = { bookId: number; title: string; yearsAgo: number; daysAway: number; when: string };
 
 // Roughly 223 books over ~3.5 years means an *exact* calendar-day match is
 // rare -- most individual days have nothing at all. A small window around
 // today makes both widgets reliably non-empty on a typical visit while
 // still reading as "around this time of year," not "randomly picked."
 const WINDOW_DAYS = 4;
-const REF_YEAR = 2000; // a leap year, so the Feb 29 case doesn't need special-casing
 
-function dayOfYearDistance(isoA: string, isoB: string): number {
-  const toDayOfYear = (iso: string): number => {
-    const [, m, d] = iso.split("-").map(Number);
-    return Math.floor((Date.UTC(REF_YEAR, m - 1, d) - Date.UTC(REF_YEAR, 0, 1)) / 86_400_000);
-  };
-  const diff = Math.abs(toDayOfYear(isoA) - toDayOfYear(isoB));
-  return Math.min(diff, 366 - diff); // shorter way around the calendar (Dec 30 vs Jan 2 = 3, not 363)
+function utcDay(y: number, m: number, d: number): number {
+  return Date.UTC(y, m - 1, d) / 86_400_000;
+}
+
+// The anniversary of `iso` nearest today, if it's within the window and at
+// least a full year on. Checks last, this and next year's date so the
+// window works across New Year (30 Dec seen on 2 Jan is 3 days back) --
+// and the year count comes from that actual anniversary, not the calendar
+// year, so something started days ago never counts as "a year ago".
+// 29 Feb has its anniversary on 28 Feb in other years.
+function nearestAnniversary(iso: string, today: string): { years: number; daysAway: number } | null {
+  const [y, m, d] = iso.split("-").map(Number);
+  const [ty, tm, td] = today.split("-").map(Number);
+  const todayDay = utcDay(ty, tm, td);
+  for (const year of [ty, ty - 1, ty + 1]) {
+    const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    const day = m === 2 && d === 29 && !leap ? 28 : d;
+    const daysAway = utcDay(year, m, day) - todayDay;
+    if (Math.abs(daysAway) <= WINDOW_DAYS && year - y >= 1) return { years: year - y, daysAway };
+  }
+  return null;
 }
 
 export function computeOnThisDay(
   books: { book_id: number; title: string; date_finished: string | null }[],
-  today: string,
-  currentYear: number
+  today: string
 ): OnThisDayEntry[] {
   return books
-    .filter(
-      (b): b is typeof b & { date_finished: string } =>
-        b.date_finished != null &&
-        Number(b.date_finished.slice(0, 4)) < currentYear &&
-        dayOfYearDistance(b.date_finished, today) <= WINDOW_DAYS
-    )
-    .map((b) => ({ bookId: b.book_id, title: b.title, year: Number(b.date_finished.slice(0, 4)) }))
-    .sort((a, b) => b.year - a.year);
+    .flatMap((b) => {
+      const a = b.date_finished ? nearestAnniversary(b.date_finished, today) : null;
+      return a ? [{ bookId: b.book_id, title: b.title, year: Number(b.date_finished!.slice(0, 4)), daysAway: a.daysAway, when: anniversaryDayLabel(a.daysAway, today) }] : [];
+    })
+    .sort((a, b) => Math.abs(a.daysAway) - Math.abs(b.daysAway) || b.year - a.year);
 }
 
 export function computeAnniversaries(
   books: { book_id: number; title: string; date_started: string | null }[],
-  today: string,
-  currentYear: number
+  today: string
 ): Anniversary[] {
   return books
-    .filter(
-      (b): b is typeof b & { date_started: string } =>
-        b.date_started != null &&
-        Number(b.date_started.slice(0, 4)) < currentYear &&
-        dayOfYearDistance(b.date_started, today) <= WINDOW_DAYS
-    )
-    .map((b) => ({ bookId: b.book_id, title: b.title, yearsAgo: currentYear - Number(b.date_started.slice(0, 4)) }))
-    .sort((a, b) => a.yearsAgo - b.yearsAgo);
+    .flatMap((b) => {
+      const a = b.date_started ? nearestAnniversary(b.date_started, today) : null;
+      return a ? [{ bookId: b.book_id, title: b.title, yearsAgo: a.years, daysAway: a.daysAway, when: anniversaryDayLabel(a.daysAway, today) }] : [];
+    })
+    .sort((a, b) => Math.abs(a.daysAway) - Math.abs(b.daysAway) || a.yearsAgo - b.yearsAgo);
+}
+
+// "today" / "yesterday" / "tomorrow" / "on 27 Dec" -- the anniversary's
+// actual day, given how far it is from today.
+function anniversaryDayLabel(daysAway: number, today: string): string {
+  if (daysAway === 0) return "today";
+  if (daysAway === -1) return "yesterday";
+  if (daysAway === 1) return "tomorrow";
+  const [ty, tm, td] = today.split("-").map(Number);
+  const date = new Date(Date.UTC(ty, tm - 1, td + daysAway));
+  return `on ${date.toLocaleDateString("en-AU", { day: "numeric", month: "short", timeZone: "UTC" })}`;
 }

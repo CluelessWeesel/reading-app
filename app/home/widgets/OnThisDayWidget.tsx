@@ -22,6 +22,7 @@ export function OnThisDayWidget({ entries }: { entries: OnThisDayEntry[] | null 
               {e.title}
             </Link>{" "}
             · {e.year}
+            {e.daysAway !== 0 && <span> ({e.when.replace(/^on /, "")})</span>}
           </li>
         ))}
       </ul>
