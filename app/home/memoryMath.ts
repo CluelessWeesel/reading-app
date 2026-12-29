@@ -22,11 +22,11 @@ export type OnThisDayEntry = { bookId: number; title: string; year: number; days
 
 export type Anniversary = { bookId: number; title: string; yearsAgo: number; daysAway: number; when: string };
 
-// Roughly 223 books over ~3.5 years means an *exact* calendar-day match is
-// rare -- most individual days have nothing at all. A small window around
-// today makes both widgets reliably non-empty on a typical visit while
-// still reading as "around this time of year," not "randomly picked."
-const WINDOW_DAYS = 4;
+// Both widgets look at yesterday, today and tomorrow only -- bare some days
+// for now, full most days once there are a few more years of dates.
+const WINDOW_DAYS = 1;
+// Today first, then yesterday, then tomorrow.
+const DAY_ORDER: Record<number, number> = { 0: 0, [-1]: 1, 1: 2 };
 
 function utcDay(y: number, m: number, d: number): number {
   return Date.UTC(y, m - 1, d) / 86_400_000;
@@ -38,7 +38,7 @@ function utcDay(y: number, m: number, d: number): number {
 // and the year count comes from that actual anniversary, not the calendar
 // year, so something started days ago never counts as "a year ago".
 // 29 Feb has its anniversary on 28 Feb in other years.
-function nearestAnniversary(iso: string, today: string, windowDays = WINDOW_DAYS): { years: number; daysAway: number } | null {
+function nearestAnniversary(iso: string, today: string): { years: number; daysAway: number } | null {
   const [y, m, d] = iso.split("-").map(Number);
   const [ty, tm, td] = today.split("-").map(Number);
   const todayDay = utcDay(ty, tm, td);
@@ -46,7 +46,7 @@ function nearestAnniversary(iso: string, today: string, windowDays = WINDOW_DAYS
     const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
     const day = m === 2 && d === 29 && !leap ? 28 : d;
     const daysAway = utcDay(year, m, day) - todayDay;
-    if (Math.abs(daysAway) <= windowDays && year - y >= 1) return { years: year - y, daysAway };
+    if (Math.abs(daysAway) <= WINDOW_DAYS && year - y >= 1) return { years: year - y, daysAway };
   }
   return null;
 }
@@ -60,13 +60,9 @@ export function computeOnThisDay(
       const a = b.date_finished ? nearestAnniversary(b.date_finished, today) : null;
       return a ? [{ bookId: b.book_id, title: b.title, year: Number(b.date_finished!.slice(0, 4)), daysAway: a.daysAway, when: anniversaryDayLabel(a.daysAway, today) }] : [];
     })
-    .sort((a, b) => Math.abs(a.daysAway) - Math.abs(b.daysAway) || b.year - a.year);
+    .sort((a, b) => DAY_ORDER[a.daysAway] - DAY_ORDER[b.daysAway] || b.year - a.year)
+    .slice(0, 3);
 }
-
-// Anniversaries only look at yesterday, today and tomorrow (not the wider
-// window above) -- bare some days for now, full most days once there are a
-// few more years of start dates.
-const DAY_ORDER: Record<number, number> = { 0: 0, [-1]: 1, 1: 2 };
 
 export function computeAnniversaries(
   books: { book_id: number; title: string; date_started: string | null }[],
@@ -74,10 +70,9 @@ export function computeAnniversaries(
 ): Anniversary[] {
   return books
     .flatMap((b) => {
-      const a = b.date_started ? nearestAnniversary(b.date_started, today, 1) : null;
+      const a = b.date_started ? nearestAnniversary(b.date_started, today) : null;
       return a ? [{ bookId: b.book_id, title: b.title, yearsAgo: a.years, daysAway: a.daysAway, when: anniversaryDayLabel(a.daysAway, today) }] : [];
     })
-    // Today first, then yesterday, then tomorrow; at most three.
     .sort((a, b) => DAY_ORDER[a.daysAway] - DAY_ORDER[b.daysAway] || a.yearsAgo - b.yearsAgo)
     .slice(0, 3);
 }
