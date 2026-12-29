@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { WidgetCard } from "./WidgetCard";
-import type { SeasonPick } from "../seasonMath";
+import { BestOfSeasonList } from "./BestOfSeasonList";
+import type { SeasonPick, SeasonWindow } from "../seasonMath";
 
 const ICON = (
   <svg viewBox="0 0 20 20" width="14" height="14" fill="none" aria-hidden>
@@ -8,33 +8,13 @@ const ICON = (
   </svg>
 );
 
-// The highest-scored finishes of the last three months.
-export function BestOfSeasonWidget({ picks }: { picks: SeasonPick[] | null }) {
-  if (!picks) return null;
-  const [top, ...rest] = picks;
-
+// A plain server component (so its size survives into page.tsx's grid);
+// the window toggle lives in the BestOfSeasonList leaf.
+export function BestOfSeasonWidget({ byWindow }: { byWindow: Record<SeasonWindow, SeasonPick[] | null> | null }) {
+  if (!byWindow) return null;
   return (
     <WidgetCard title="Best of the season" accent="amber" icon={ICON} compact>
-      <Link href={`/books/${top.bookId}`} className="block truncate text-sm font-medium text-ink-warm hover:underline">
-        {top.title}
-      </Link>
-      <p className="mb-2 truncate text-xs text-ink-warm-faint">
-        {top.score.toFixed(1)}
-        {top.author ? ` · ${top.author}` : ""}
-      </p>
-      {rest.length > 0 && (
-        <ul className="space-y-0.5">
-          {rest.map((p) => (
-            <li key={p.bookId} className="truncate text-xs text-ink-warm-faint">
-              <Link href={`/books/${p.bookId}`} className="text-ink-warm hover:underline">
-                {p.title}
-              </Link>{" "}
-              · {p.score.toFixed(1)}
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="mt-2 text-[11px] text-ink-warm-faint">Last 3 months</p>
+      <BestOfSeasonList byWindow={byWindow} />
     </WidgetCard>
   );
 }

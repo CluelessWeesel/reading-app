@@ -684,8 +684,8 @@ export default async function HomePage() {
               size: WinnersAndLosersWidget.size,
               node: <WinnersAndLosersWidget movers={winnersAndLosers} />,
             },
-            bestOfSeason && { key: "best-of-season", size: BestOfSeasonWidget.size, node: <BestOfSeasonWidget picks={bestOfSeason} /> },
-            newVoices && { key: "new-voices", size: NewVoicesWidget.size, node: <NewVoicesWidget newVoices={newVoices} /> },
+            bestOfSeason && { key: "best-of-season", size: BestOfSeasonWidget.size, node: <BestOfSeasonWidget byWindow={bestOfSeason} /> },
+            newVoices && { key: "new-voices", size: NewVoicesWidget.size, node: <NewVoicesWidget byWindow={newVoices} /> },
             { key: "season-divider", divider: true },
             seriesInFlight && {
               key: "series-in-flight",
