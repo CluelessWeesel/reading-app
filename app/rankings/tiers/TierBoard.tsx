@@ -1,19 +1,17 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { fraunces } from "../../shared/fonts";
 import { CoverThumb } from "../../shared/CoverThumb";
 import { computeCapacities, totalJudgedFromBoard } from "./tierMath";
 import { SwapPicker } from "./SwapPicker";
+import { MoveSheet } from "./MoveSheet";
 import { TIER_LABEL_CLASS } from "./tierColors";
 import { ALL_TIERS } from "./types";
 import type { Capacities, TierBoardData, TierBook, TierId } from "./types";
 import { useReadOnly } from "../../shared/ReadOnlyContext";
 
-const DRAG_THRESHOLD = 6; // px -- shorter moves are a tap/click, not a drag
-
-type DragInfo = { bookId: number; fromTier: TierId; title: string; coverUrl: string | null };
 type PendingSwap = {
   bookId: number;
   fromTier: TierId;
@@ -45,19 +43,12 @@ export function TierBoard({
   const readOnly = useReadOnly();
   const router = useRouter();
   const [board, setBoard] = useState(initialBoard);
-  const [dragging, setDragging] = useState<DragInfo | null>(null);
-  const [ghostPos, setGhostPos] = useState<{ x: number; y: number } | null>(null);
-  const [hoverTier, setHoverTier] = useState<TierId | null>(null);
+  // The book whose move panel is open (tapping a book opens it).
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [hoveredBook, setHoveredBook] = useState<TierBook | null>(null);
   const [pendingSwap, setPendingSwap] = useState<PendingSwap | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // Mutable, always-current mirrors of the hover state -- pointermove/up
-  // handlers are attached once per gesture and would otherwise close over
-  // whatever hoverTier/hoverIndex were at attach time, not their latest value.
-  const hoverTierRef = useRef<TierId | null>(null);
-  const hoverIndexRef = useRef<number>(0);
 
   // Computed together, not per-tier -- computeCapacities' guarantee that
   // capacities always sum to at least the judged total only holds when all
@@ -84,6 +75,10 @@ export function TierBoard({
       setError("Couldn't save that.");
     }
   }
+
+  const selectedTier = selectedId == null ? null : ALL_TIERS.find((t) => board[t].some((b) => b.book_id === selectedId)) ?? null;
+  const selectedBook = selectedTier ? board[selectedTier].find((b) => b.book_id === selectedId) ?? null : null;
+  const closeSheet = useCallback(() => setSelectedId(null), []);
 
   function capacityInfo(tier: Exclude<TierId, "holding">) {
     const capacity = tierCapacities[tier];
@@ -156,74 +151,17 @@ export function TierBoard({
     return null;
   }
 
-  function handlePointerDown(e: React.PointerEvent, bookId: number, fromTier: TierId, title: string, coverUrl: string | null) {
-    if (e.button != null && e.button !== 0) return;
-    e.preventDefault();
-    const startX = e.clientX;
-    const startY = e.clientY;
-    let dragStarted = false;
-
-    function onMove(ev: PointerEvent) {
-      const dx = ev.clientX - startX;
-      const dy = ev.clientY - startY;
-      if (!dragStarted && Math.hypot(dx, dy) > DRAG_THRESHOLD) {
-        dragStarted = true;
-        setDragging({ bookId, fromTier, title, coverUrl });
-      }
-      if (!dragStarted) return;
-
-      setGhostPos({ x: ev.clientX, y: ev.clientY });
-
-      const el = document.elementFromPoint(ev.clientX, ev.clientY);
-      const rowEl = el?.closest("[data-tier-row]") as HTMLElement | null;
-      const tileEl = el?.closest("[data-tile]") as HTMLElement | null;
-      const tier = (rowEl?.dataset.tierRow as TierId | undefined) ?? null;
-
-      hoverTierRef.current = tier;
-      setHoverTier(tier);
-
-      if (tier) {
-        let index: number;
-        if (tileEl && tileEl.dataset.index != null) {
-          const rect = tileEl.getBoundingClientRect();
-          const before = ev.clientX < rect.left + rect.width / 2;
-          const tileIndex = Number(tileEl.dataset.index);
-          index = before ? tileIndex : tileIndex + 1;
-        } else {
-          index = board[tier].length;
-        }
-        hoverIndexRef.current = index;
-      }
-    }
-
-    function onUp() {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-      window.removeEventListener("pointercancel", onUp);
-
-      if (!dragStarted) {
-        router.push(`/books/${bookId}`);
-      } else {
-        const targetTier = hoverTierRef.current;
-        const targetIndex = hoverIndexRef.current;
-        if (targetTier && !(targetTier === fromTier && targetIndex === indexWithin(board, fromTier, bookId))) {
-          persistPlacement(bookId, fromTier, targetTier, targetIndex);
-        }
-      }
-
-      setDragging(null);
-      setGhostPos(null);
-      setHoverTier(null);
-      hoverTierRef.current = null;
-    }
-
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
+  // Tapping a book opens its move panel; on someone else's board (read-only)
+  // it just opens the book.
+  function handleTap(bookId: number) {
+    if (readOnly) router.push(`/books/${bookId}`);
+    else setSelectedId(bookId);
   }
 
-  function indexWithin(b: TierBoardData, tier: TierId, bookId: number): number {
-    return b[tier].findIndex((x) => x.book_id === bookId);
+  function moveSelected(toTier: TierId, toIndex: number) {
+    if (selectedId == null) return;
+    const fromTier = ALL_TIERS.find((t) => board[t].some((b) => b.book_id === selectedId));
+    if (fromTier) persistPlacement(selectedId, fromTier, toTier, toIndex);
   }
 
   async function confirmSwap(displacedBookId: number, displacedToTier: TierId) {
@@ -244,15 +182,15 @@ export function TierBoard({
           ? `${hoveredBook.title}${hoveredBook.author ? ` — ${hoveredBook.author}` : ""}${
               hoveredBook.score != null ? ` · ${hoveredBook.score.toFixed(2)}` : ""
             }`
-          : "Hover a cover for details · click to open · drag to move"}
+          : readOnly
+            ? "Hover a cover for details · click to open"
+            : "Tap a book to move it"}
       </div>
 
       {ALL_TIERS.map((tier) => {
         const books = board[tier];
         const isPlaceable = tier !== "holding";
         const info = isPlaceable ? capacityInfo(tier as Exclude<TierId, "holding">) : null;
-        const isDropTarget = hoverTier === tier;
-        const visibleBooks = dragging && dragging.fromTier === tier ? books.filter((b) => b.book_id !== dragging.bookId) : books;
 
         return (
           <div key={tier} className="rounded-xl border border-gold bg-surface-1 p-3">
@@ -275,35 +213,41 @@ export function TierBoard({
             </div>
 
             <div
-              data-tier-row={tier}
-              className={`flex min-h-[4.5rem] flex-wrap gap-2 rounded-lg p-1.5 transition-colors ${
-                isDropTarget ? "bg-accent/10 ring-2 ring-accent" : ""
-              }`}
-            >
-              {visibleBooks.length === 0 && !isDropTarget && (
+className="flex min-h-[4.5rem] flex-wrap gap-2 rounded-lg p-1.5">
+              {books.length === 0 && (
                 <p className="px-2 py-4 text-xs text-ink-warm-faint">Nothing here yet.</p>
               )}
-              {visibleBooks.map((book, i) => (
+              {books.map((book) => (
                 <div
                   key={book.book_id}
-                  data-tile
-                  data-index={i}
-                  onPointerDown={readOnly ? undefined : (e) => handlePointerDown(e, book.book_id, tier, book.title, book.cover_url)}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => handleTap(book.book_id)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleTap(book.book_id);
+                    }
+                  }}
                   onMouseEnter={() => setHoveredBook(book)}
                   onMouseLeave={() => setHoveredBook((prev) => (prev?.book_id === book.book_id ? null : prev))}
-                  className="flex touch-none select-none flex-col items-center gap-1"
+                  className="flex cursor-pointer select-none flex-col items-center gap-1 rounded-md"
                 >
                   <CoverThumb
                     title={book.title}
                     coverUrl={book.cover_url}
-                    className={`aspect-[2/3] w-12 shadow-sm sm:w-14 ${book.not_for_tiering ? "opacity-40 grayscale" : ""}`}
+                    className={`aspect-[2/3] w-12 shadow-sm sm:w-14 ${book.not_for_tiering ? "opacity-40 grayscale" : ""} ${
+                      selectedId === book.book_id ? "ring-2 ring-accent" : ""
+                    }`}
                   />
                   {tier === "holding" && !readOnly && (
                     <button
                       type="button"
-                      // Its own control, not the start of a drag.
-                      onPointerDown={(e) => e.stopPropagation()}
-                      onClick={() => setNotForTiering(book.book_id, !book.not_for_tiering)}
+                      // Its own control, not a tap on the book.
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setNotForTiering(book.book_id, !book.not_for_tiering);
+                      }}
                       title={book.not_for_tiering ? "Not counted toward the board -- click to tier it after all" : "Never going to tier this one"}
                       className="text-[10px] text-ink-warm-faint underline decoration-dotted underline-offset-2 hover:text-ink-warm"
                     >
@@ -317,13 +261,18 @@ export function TierBoard({
         );
       })}
 
-      {dragging && ghostPos && (
-        <div
-          className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 rotate-3 opacity-90 shadow-xl"
-          style={{ left: ghostPos.x, top: ghostPos.y }}
-        >
-          <CoverThumb title={dragging.title} coverUrl={dragging.coverUrl} className="aspect-[2/3] w-14" />
-        </div>
+      {selectedBook && selectedTier && !pendingSwap && (
+        <MoveSheet
+          book={selectedBook}
+          tier={selectedTier}
+          index={board[selectedTier].findIndex((b) => b.book_id === selectedBook.book_id)}
+          tierSize={board[selectedTier].length}
+          counts={Object.fromEntries(ALL_TIERS.map((t) => [t, board[t].length])) as Record<TierId, number>}
+          capacities={tierCapacities}
+          saving={saving}
+          onMove={moveSelected}
+          onClose={closeSheet}
+        />
       )}
 
       {pendingSwap && (

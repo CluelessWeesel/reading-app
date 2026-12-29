@@ -7,8 +7,8 @@ import { ALL_TIERS } from "./types";
 import type { TierBook, TierId } from "./types";
 
 // Shown whenever a placement/move would push a tier over capacity -- shared
-// by the opening fill (a tier-button tap) and the live board (a drag
-// drop), since both funnel through the same /api/tier-board/place
+// by the opening fill (a tier-button tap) and the live board (a tier tap
+// in the move panel), since both funnel through the same /api/tier-board/place
 // capacity check and get the same 409 back.
 export function SwapPicker({
   tier,
