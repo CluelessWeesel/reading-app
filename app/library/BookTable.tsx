@@ -363,16 +363,24 @@ export function BookTable({
                       key={col.key}
                       title={col.maxWidthClass ? value : undefined}
                       className={`px-2 py-1.5 text-ink-warm ${
-                        // Wraps on a phone so the whole name shows; one truncated line from sm up.
-                        col.maxWidthClass ? `${col.maxWidthClass} min-w-[6rem] sm:min-w-0 sm:truncate` : "whitespace-nowrap"
+                        // Titles take up to two lines (still within the cover's height,
+                        // so rows stay the same size); other text wraps on a phone and
+                        // is one truncated line from sm up.
+                        col.key === "title"
+                          ? `${col.maxWidthClass} min-w-[6rem] sm:min-w-0`
+                          : col.maxWidthClass
+                            ? `${col.maxWidthClass} min-w-[6rem] sm:min-w-0 sm:truncate`
+                            : "whitespace-nowrap"
                       } ${col.align === "right" ? "text-right tabular-nums" : "text-left"} ${
                         sort?.key === col.key ? "bg-accent/10 font-medium" : ""
                       } ${col.key === "title" ? `${fraunces.className} font-semibold` : ""}`}
                     >
                       {col.key === "title" ? (
-                        <BookLink bookId={book.book_id} reviewShared={Boolean(book.review_shared && book.review)} className="hover:underline">
-                          {value}
-                        </BookLink>
+                        <span className="line-clamp-2 leading-5">
+                          <BookLink bookId={book.book_id} reviewShared={Boolean(book.review_shared && book.review)} className="hover:underline">
+                            {value}
+                          </BookLink>
+                        </span>
                       ) : col.key === "author" && book.author_id != null ? (
                         <OwnerLink href={`/authors/${book.author_id}`} className="hover:underline">
                           {value}
