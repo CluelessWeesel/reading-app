@@ -1,9 +1,12 @@
-import { requireUserId } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
 import { getRankingsProps } from "./data";
 import { RankingsShell } from "./RankingsShell";
 
 export const dynamic = "force-dynamic";
 
 export default async function RankingsPage() {
-  return <RankingsShell {...await getRankingsProps(await requireUserId())} />;
+  const user = await getCurrentUser();
+  if (!user) redirect("/login");
+  return <RankingsShell {...await getRankingsProps(user.id)} canLockSeriesTree={user.isAdmin} />;
 }

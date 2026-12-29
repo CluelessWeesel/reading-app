@@ -5,7 +5,7 @@ import { getAllBookHonours, getSealedYears } from "../weesels/data";
 import { todayLocalIso } from "../shared/isoDate";
 import { computeAdjustmentWindow } from "../shared/adjustmentWindow";
 import { ADJUSTMENT_LIMIT } from "../shared/adjustmentBudget";
-import { getSeriesRankingsData } from "./seriesData";
+import { getSeriesRankingsData, getSeriesTreeData } from "./seriesData";
 import { SERIES_LIST_NAMES } from "./types";
 import type { AdjustmentEvent, AdjustmentWindowData, RankedRow, UnrankedRow, YearData } from "./types";
 
@@ -122,7 +122,7 @@ async function getAdjustmentWindows(
 export async function getRankingsProps(userId: string) {
   const today = todayLocalIso();
   const { years: YEARS } = await getTrackingYears(userId, Number(today.slice(0, 4)));
-  const [data, bookHonours, sealedYears, seriesData, mainSeriesData, subSeriesData, adjustmentWindows, holdingCount] =
+  const [data, bookHonours, sealedYears, seriesData, mainSeriesData, subSeriesData, adjustmentWindows, holdingCount, seriesTree] =
     await Promise.all([
       getRankingsData(userId, YEARS),
       getAllBookHonours(userId),
@@ -132,6 +132,7 @@ export async function getRankingsProps(userId: string) {
       getSeriesRankingsData(userId, SERIES_LIST_NAMES[2]),
       getAdjustmentWindows(userId, YEARS, today),
       getHoldingCount(userId),
+      getSeriesTreeData(userId),
     ]);
   const currentYear = new Date().getFullYear();
   const defaultYear = YEARS.includes(currentYear) ? currentYear : YEARS[YEARS.length - 1];
@@ -143,6 +144,7 @@ export async function getRankingsProps(userId: string) {
     bookHonours: Object.fromEntries(bookHonours),
     sealedYears: Array.from(sealedYears),
     seriesData,
+    seriesTree,
     mainSeriesData,
     subSeriesData,
     adjustmentWindows,

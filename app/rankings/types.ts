@@ -65,4 +65,14 @@ export type SeriesRankedRow = {
   status_flag: StatusFlag;
   books_read: number;
   avg_score: number | null;
+  // Taken off this list by the reader: kept below the ranked rows, out of
+  // the counts, never re-added.
+  hidden: boolean;
 };
+
+// One link in the shared series family tree (series.parent_series).
+export type SeriesTreeLink = { series: string; parent: string; locked: boolean };
+
+// The family-tree panel's data: the links in every family the reader has a
+// book in, and the series names they can pick from when adding one.
+export type SeriesTreeData = { links: SeriesTreeLink[]; options: string[] };

@@ -5,9 +5,10 @@ import { useMemo, useState } from "react";
 import { fraunces } from "../shared/fonts";
 import { RankingsView } from "./RankingsView";
 import { SeriesRankingsView } from "./SeriesRankingsView";
+import { SeriesFamilyTree } from "./SeriesFamilyTree";
 import { SERIES_LIST_NAMES } from "./types";
 import type { HonourItem } from "../shared/HonourBadge";
-import type { AdjustmentWindowData, SeriesRankedRow, StatusFlag, YearData } from "./types";
+import type { AdjustmentWindowData, SeriesRankedRow, SeriesTreeData, StatusFlag, YearData } from "./types";
 import { useReadOnly } from "../shared/ReadOnlyContext";
 
 type Tab = "books" | "series";
@@ -37,6 +38,12 @@ function countByStatus(rows: SeriesRankedRow[]): Record<StatusFlag, number> {
   return counts;
 }
 
+// Remounts a series list when the server's version of it changes (a series
+// hidden or shown), since each list keeps its own rows in state.
+function listKey(rows: SeriesRankedRow[]): string {
+  return rows.map((r) => `${r.series}${r.hidden ? "~" : ""}`).join("|");
+}
+
 export function RankingsShell({
   bookData,
   years,
@@ -48,6 +55,8 @@ export function RankingsShell({
   subSeriesData,
   adjustmentWindows,
   holdingCount,
+  seriesTree,
+  canLockSeriesTree = false,
 }: {
   bookData: Record<number, YearData>;
   years: number[];
@@ -59,12 +68,17 @@ export function RankingsShell({
   subSeriesData: SeriesRankedRow[];
   adjustmentWindows: Record<number, AdjustmentWindowData>;
   holdingCount: number;
+  seriesTree: SeriesTreeData;
+  // The admin, on their own page: can lock family-tree links.
+  canLockSeriesTree?: boolean;
 }) {
   const readOnly = useReadOnly();
   const [tab, setTab] = useState<Tab>("books");
 
-  const statusCounts = useMemo(() => countByStatus(seriesData), [seriesData]);
-  const total = seriesData.length;
+  // Hidden series don't count.
+  const shownSeries = useMemo(() => seriesData.filter((r) => !r.hidden), [seriesData]);
+  const statusCounts = useMemo(() => countByStatus(shownSeries), [shownSeries]);
+  const total = shownSeries.length;
   const percentComplete = total > 0 ? Math.round((statusCounts.Complete / total) * 100) : 0;
 
   return (
@@ -129,17 +143,19 @@ export function RankingsShell({
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div>
                 <h3 className={`${fraunces.className} mb-2 text-sm font-semibold text-ink-warm`}>Series</h3>
-                <SeriesRankingsView listName={SERIES_LIST_NAMES[0]} initialRows={seriesData} />
+                <SeriesRankingsView key={listKey(seriesData)} listName={SERIES_LIST_NAMES[0]} initialRows={seriesData} />
               </div>
               <div>
                 <h3 className={`${fraunces.className} mb-2 text-sm font-semibold text-ink-warm`}>Main Series</h3>
-                <SeriesRankingsView listName={SERIES_LIST_NAMES[1]} initialRows={mainSeriesData} />
+                <SeriesRankingsView key={listKey(mainSeriesData)} listName={SERIES_LIST_NAMES[1]} initialRows={mainSeriesData} />
               </div>
               <div>
                 <h3 className={`${fraunces.className} mb-2 text-sm font-semibold text-ink-warm`}>Sub Series</h3>
-                <SeriesRankingsView listName={SERIES_LIST_NAMES[2]} initialRows={subSeriesData} />
+                <SeriesRankingsView key={listKey(subSeriesData)} listName={SERIES_LIST_NAMES[2]} initialRows={subSeriesData} />
               </div>
             </div>
+
+            <SeriesFamilyTree data={seriesTree} canLock={canLockSeriesTree} />
           </>
         )}
       </div>

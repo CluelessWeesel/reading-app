@@ -1,5 +1,5 @@
 import { pool } from "@/lib/db";
-import type { SeriesListName, SeriesRankedRow, StatusFlag } from "./types";
+import type { SeriesListName, SeriesRankedRow, SeriesTreeData, StatusFlag } from "./types";
 import { SERIES_LIST_NAMES } from "./types";
 
 // A book is tagged with the specific sub-series it belongs to (e.g. "The
@@ -102,9 +102,19 @@ async function addMissingSeries(userId: string, listName: SeriesListName): Promi
 // used for library counts (app/library/page.tsx).
 export async function getSeriesRankingsData(userId: string, listName: SeriesListName): Promise<SeriesRankedRow[]> {
   await addMissingSeries(userId, listName);
+  // Hidden rows always sit after the ranked ones, so the ranked rows stay
+  // numbered 1..n (what reordering by position relies on): a series just
+  // hidden drops to the bottom, one shown again or newly added lands last.
+  await pool.query(
+    `update series_rankings r set rank = n.rn
+     from (select id, row_number() over (order by hidden, rank) as rn
+           from series_rankings where user_id = $1 and list_name = $2) n
+     where r.id = n.id and r.rank <> n.rn`,
+    [userId, listName]
+  );
 
-  const { rows } = await pool.query<{ rank: number; series: string; status_flag: StatusFlag }>(
-    `select rank, series, status_flag from series_rankings where user_id = $2 and list_name = $1 order by rank asc`,
+  const { rows } = await pool.query<{ rank: number; series: string; status_flag: StatusFlag; hidden: boolean }>(
+    `select rank, series, status_flag, hidden from series_rankings where user_id = $2 and list_name = $1 order by rank asc`,
     [listName, userId]
   );
   if (rows.length === 0) return [];
@@ -129,6 +139,39 @@ export async function getSeriesRankingsData(userId: string, listName: SeriesList
       status_flag: r.status_flag,
       books_read: booksRead,
       avg_score: scoreCount > 0 ? scoreSum / scoreCount : null,
+      hidden: r.hidden,
     };
   });
+}
+
+// The family tree as this reader sees it: whole families (a top series and
+// everything under it) where they've read or are reading a book in any
+// series of the family -- the shared tree's other branches aren't theirs.
+export async function getSeriesTreeData(userId: string): Promise<SeriesTreeData> {
+  const [{ rows: links }, { rows: own }] = await Promise.all([
+    pool.query<{ series: string; parent: string; locked: boolean }>(
+      `select series, parent_series as parent, locked from series where coalesce(trim(parent_series), '') <> '' order by series`
+    ),
+    pool.query<{ series: string }>(
+      `select distinct series from books where user_id = $1 and coalesce(trim(series), '') <> '' order by series`,
+      [userId]
+    ),
+  ]);
+  const parentOf = new Map(links.map((l) => [l.series, l.parent]));
+  function familyRoot(name: string): string {
+    let cur = name;
+    const seen = new Set<string>();
+    while (parentOf.has(cur) && !seen.has(cur)) {
+      seen.add(cur);
+      cur = parentOf.get(cur)!;
+    }
+    return cur;
+  }
+  const ownNames = own.map((r) => r.series);
+  const myRoots = new Set(ownNames.map(familyRoot));
+  const visible = links.filter((l) => myRoots.has(familyRoot(l.series)));
+  const options = [...new Set([...ownNames, ...visible.flatMap((l) => [l.series, l.parent])])].sort((a, b) =>
+    a.localeCompare(b)
+  );
+  return { links: visible, options };
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { fraunces } from "../shared/fonts";
 import { STATUS_FLAGS } from "./types";
 import type { SeriesListName, SeriesRankedRow, StatusFlag } from "./types";
@@ -13,6 +14,15 @@ const STATUS_STYLE: Record<StatusFlag, { tag: string; className: string }> = {
   "Not Complete": { tag: "NC", className: "border-gold bg-hairline text-ink-warm-faint" },
   Unpublished: { tag: "U", className: "border-accent/40 bg-accent/10 text-ink-warm-muted" },
 };
+
+function EyeIcon() {
+  return (
+    <svg viewBox="0 0 20 20" width="14" height="14" fill="none" aria-hidden>
+      <path d="M2 10s3-5.5 8-5.5S18 10 18 10s-3 5.5-8 5.5S2 10 2 10Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+      <circle cx="10" cy="10" r="2.3" stroke="currentColor" strokeWidth="1.4" />
+    </svg>
+  );
+}
 
 function nextStatus(current: StatusFlag): StatusFlag {
   const idx = STATUS_FLAGS.indexOf(current);
@@ -40,7 +50,12 @@ export function SeriesRankingsView({
   initialRows: SeriesRankedRow[];
 }) {
   const readOnly = useReadOnly();
-  const [rows, setRows] = useState(initialRows);
+  const router = useRouter();
+  // Hidden series sit below the ranked ones (seriesData.ts keeps them last),
+  // so the ranked rows are a prefix and drag positions still equal ranks.
+  const [rows, setRows] = useState(() => initialRows.filter((r) => !r.hidden));
+  const hiddenRows = initialRows.filter((r) => r.hidden);
+  const [hiding, setHiding] = useState<string | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [statusSaving, setStatusSaving] = useState<string | null>(null);
@@ -111,6 +126,28 @@ export function SeriesRankingsView({
         setError(err instanceof Error ? err.message : "Reorder failed.");
         revert();
       });
+  }
+
+  // Takes a series off (or back onto) this list only -- the server moves it
+  // below the ranked rows and the refreshed page redraws the list and totals.
+  async function setHidden(series: string, hidden: boolean) {
+    setHiding(series);
+    setError(null);
+    try {
+      const res = await fetch("/api/series-rankings/hide", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ list_name: listName, series, hidden }),
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || "Couldn't update that.");
+      }
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't update that.");
+      setHiding(null);
+    }
   }
 
   async function cycleStatus(series: string, current: StatusFlag) {
@@ -204,6 +241,19 @@ export function SeriesRankingsView({
                     {row.books_read} read{row.avg_score != null ? ` · ${row.avg_score.toFixed(2)} avg` : ""}
                   </p>
                 </div>
+
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={() => setHidden(row.series, true)}
+                    disabled={hiding === row.series}
+                    title="Hide from this list"
+                    aria-label={`Hide ${row.series} from this list`}
+                    className="shrink-0 rounded-full p-1 text-ink-warm-faint transition hover:bg-hover hover:text-ink-warm disabled:opacity-40"
+                  >
+                    <EyeIcon />
+                  </button>
+                )}
               </div>
             );
           })}
@@ -218,6 +268,29 @@ export function SeriesRankingsView({
         >
           {showAll ? "Show top 10" : `Show all ${rows.length}`}
         </button>
+      )}
+
+      {hiddenRows.length > 0 && (
+        <details className="mt-3">
+          <summary className="cursor-pointer text-xs text-ink-warm-faint hover:text-ink-warm">Hidden ({hiddenRows.length})</summary>
+          <ul className="mt-1.5 divide-y divide-gold rounded-xl border border-gold">
+            {hiddenRows.map((row) => (
+              <li key={row.series} className="flex items-center justify-between gap-2 bg-surface-1 px-3 py-1.5 text-xs">
+                <span className="truncate text-ink-warm-muted">{row.series}</span>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={() => setHidden(row.series, false)}
+                    disabled={hiding === row.series}
+                    className="shrink-0 text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm disabled:opacity-40"
+                  >
+                    Show
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </>
   );

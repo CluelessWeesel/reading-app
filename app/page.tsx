@@ -331,7 +331,7 @@ async function getFavoritePrompt(userId: string): Promise<{ question: string; co
 
 async function getSeriesRankingRows(userId: string): Promise<{ series: string; rank: number; status_flag: string }[]> {
   const { rows } = await pool.query<{ series: string; rank: number; status_flag: string }>(
-    `select series, rank, status_flag from series_rankings where user_id = $2 and list_name = $1`,
+    `select series, rank, status_flag from series_rankings where user_id = $2 and list_name = $1 and not hidden`,
     [SERIES_LIST_NAMES[0], userId]
   );
   return rows;
