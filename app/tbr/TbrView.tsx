@@ -638,8 +638,8 @@ export function TbrView({
                   initialClassName="text-xs"
                 />
                 <div className="min-w-0 flex-1">
-                  {/* Two lines on a phone so the whole title shows; one from sm up. */}
-                  <h2 className={`${fraunces.className} line-clamp-2 text-base font-semibold leading-snug text-ink-warm sm:truncate`}>
+                  {/* One line everywhere, so every row is the same height. */}
+                  <h2 className={`${fraunces.className} truncate text-base font-semibold text-ink-warm`}>
                     {entry.title}
                   </h2>
                   <p className="truncate text-xs text-ink-warm-muted">{entry.author ?? "Unknown author"}</p>
