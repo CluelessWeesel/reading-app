@@ -5,7 +5,6 @@ import { todayLocalIso } from "@/app/shared/isoDate";
 import { classifyYearEdit } from "@/app/shared/adjustmentWindow";
 import { ADJUSTMENT_LIMIT, getAdjustmentUsedBookIds } from "@/app/shared/adjustmentBudget";
 import { resolveAuthorId } from "@/app/shared/resolveAuthorId";
-import { resolveNarrators } from "@/app/shared/resolveNarrators";
 
 const FORMAT_TYPES = new Set(["audio", "physical", "ebook"]);
 
@@ -304,7 +303,7 @@ export async function PATCH(
       [newScoreVal, title.trim(), bookIdNum, user.id]
     );
 
-    await resolveNarrators(client, user.id, bookIdNum, narratorVal);
+    // book_narrators follows books.narrator by trigger (migration 0055).
 
     await client.query("COMMIT");
     return NextResponse.json(rows[0]);
