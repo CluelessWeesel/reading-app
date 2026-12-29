@@ -62,13 +62,14 @@ export function GenreDietBar({
             ))}
           </div>
 
-          <div className="mt-2 flex min-h-[2.5em] flex-wrap gap-x-3 gap-y-1">
+          <div className="mt-2 flex min-h-[2.5em] flex-wrap gap-x-3 gap-y-1" onMouseLeave={() => setHovered(null)}>
             {diet.slices.map((s) => (
               <button
                 key={s.genre}
                 type="button"
                 onMouseEnter={() => setHovered(s.genre)}
                 onFocus={() => setHovered(s.genre)}
+                onBlur={() => setHovered(null)}
                 className="flex items-center gap-1 text-[11px]"
               >
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />

@@ -1,6 +1,7 @@
 import { WidgetCard } from "./WidgetCard";
 import { formatPagesK } from "../../stats/statsMath";
 import type { RivalData } from "../rivalMath";
+import { RivalYearPicker } from "./RivalYearPicker";
 
 const ICON = (
   <svg viewBox="0 0 20 20" width="14" height="14" fill="none" aria-hidden>
@@ -38,7 +39,7 @@ export function RivalWidget({ rival, currentYear }: { rival: RivalData | null; c
         </div>
         <div>
           <div className="mb-1 flex items-baseline justify-between text-xs text-ink-warm-faint">
-            <span>{rival.rivalYear}</span>
+            <RivalYearPicker year={rival.rivalYear} options={rival.options} isAuto={rival.isAuto} />
             <span className="tabular-nums">{formatPagesK(rival.rivalPages)} pages</span>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-accent-pink-chip">

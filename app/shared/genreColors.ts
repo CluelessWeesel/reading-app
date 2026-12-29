@@ -7,9 +7,9 @@
 // Classic, Politics, History, Memoir) furthest apart, so a typical genre
 // diet isn't all red, blue and brown.
 const GENRE_COLORS: Record<string, string> = {
-  Fantasy: "#7b4fc0", // violet
+  Fantasy: "#2f7d4e", // forest green
   "Sci-Fi": "#1f8aa6", // sea blue
-  Classic: "#2f7d4e", // forest green
+  Classic: "#7b4fc0", // violet
   "Politics & Society": "#d4573c", // vermilion
   History: "#d6a11c", // ochre
   "Memoir & Biography": "#d46a9f", // rose

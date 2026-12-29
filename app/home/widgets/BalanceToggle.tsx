@@ -104,13 +104,14 @@ export function BalanceToggle({ windowsByN }: { windowsByN: Record<BalanceWindow
             ))}
           </div>
 
-          <div className="mt-2 flex min-h-[2.5em] flex-wrap gap-x-3 gap-y-1">
+          <div className="mt-2 flex min-h-[2.5em] flex-wrap gap-x-3 gap-y-1" onMouseLeave={() => setHovered(null)}>
             {slices.map((s) => (
               <button
                 key={s.key}
                 type="button"
                 onMouseEnter={() => setHovered(s.key)}
                 onFocus={() => setHovered(s.key)}
+                onBlur={() => setHovered(null)}
                 className="flex items-center gap-1 text-[11px]"
               >
                 <span

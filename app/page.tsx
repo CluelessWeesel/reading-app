@@ -25,7 +25,7 @@ import { computeMetronome } from "./home/metronomeMath";
 import { BalanceWidget } from "./home/widgets/BalanceWidget";
 import { computeBalance } from "./home/balanceMath";
 import { computeRhythm } from "./home/rhythmMath";
-import { computeRival } from "./home/rivalMath";
+import { computeRival, RIVAL_YEAR_SETTING } from "./home/rivalMath";
 import { computeAmongTheYears } from "./home/amongYearsMath";
 import { computeTbrClock } from "./home/tbrClockMath";
 import { computeFiveStarDrought } from "./home/fiveStarDroughtMath";
@@ -491,7 +491,12 @@ export default async function HomePage() {
   // themselves also bail out on null -- belt and suspenders, since the
   // items array below already drops falsy entries before layout.
   const rhythm = computeRhythm(dailyRows, today);
-  const rival = computeRival(dailyRows, YEARS, currentYear, today);
+  const { rows: rivalSetting } = await pool.query<{ value: string }>(
+    `select value from app_settings where user_id = $1 and key = $2`,
+    [userId, RIVAL_YEAR_SETTING]
+  );
+  const chosenRivalYear = Number(rivalSetting[0]?.value) || null;
+  const rival = computeRival(dailyRows, YEARS, currentYear, today, chosenRivalYear);
   const amongTheYears = computeAmongTheYears(dailyRows, YEARS, currentYear, today);
   const tbrClock = computeTbrClock(tbrOwnedPagesRemaining, currentYearData.pagesPerDay, today);
   const inYourEars = computeInYourEars(
