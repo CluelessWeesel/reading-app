@@ -7,6 +7,7 @@ import { fraunces } from "../shared/fonts";
 import { HonourBadge } from "../shared/HonourBadge";
 import type { HonourItem } from "../shared/HonourBadge";
 import { todayLocalIso } from "../shared/isoDate";
+import { existingAdjustmentReason } from "../shared/existingAdjustmentReason";
 import { classifyYearEdit } from "../shared/adjustmentWindow";
 import { EditGuardModal } from "../shared/EditGuardModal";
 import { AdjustmentWindowPanel } from "./AdjustmentWindowPanel";
@@ -255,6 +256,21 @@ export function RankingsView({
     }
 
     const row = yearData.ranked[startIndex];
+    if (classification === "adjustment") {
+      // Already adjusted this year (e.g. its score changed): same
+      // adjustment, same reason -- move it without asking again.
+      void existingAdjustmentReason(bookId, year).then((reused) => {
+        if (reused) {
+          applyReorder(bookId, year, startIndex, currentIndex, { reason: reused }).catch((err) => {
+            setError(err instanceof Error ? err.message : "Reorder failed.");
+          });
+          return;
+        }
+        pendingDragIndices.current = { startIndex, currentIndex };
+        setPendingReorder({ bookId, title: row.title, year, oldRank: startIndex + 1, newRank: currentIndex + 1, classification });
+      });
+      return;
+    }
     setPendingReorder({
       bookId,
       title: row.title,

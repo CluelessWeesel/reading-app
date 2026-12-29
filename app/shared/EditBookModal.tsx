@@ -7,6 +7,7 @@ import { fieldClass, modalLabelClass } from "./formControls";
 import { FORMAT_LABELS } from "./formatLabels";
 import { todayLocalIso } from "./isoDate";
 import { classifyYearEdit } from "./adjustmentWindow";
+import { existingAdjustmentReason } from "./existingAdjustmentReason";
 import { EditGuardModal } from "./EditGuardModal";
 import { GatewayPicker, type GatewayValue, type ResolvedGatewayBook } from "./GatewayPicker";
 import type { Book } from "./bookTypes";
@@ -259,6 +260,21 @@ export function EditBookModal({
     // being read -- see app/shared/adjustmentWindow.ts.
     if (scoreChanged && book.year_read != null) {
       const classification = classifyYearEdit(book.year_read, todayLocalIso());
+      // Already adjusted this year (e.g. its rank moved): same adjustment,
+      // same reason -- don't ask again.
+      const reused = classification === "adjustment" ? await existingAdjustmentReason(book.book_id, book.year_read) : null;
+      if (reused) {
+        setSaving(true);
+        setError(null);
+        try {
+          await submitPatch({ reason: reused });
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "Save failed.");
+        } finally {
+          setSaving(false);
+        }
+        return;
+      }
       if (classification !== "current") {
         setPendingScoreGuard(classification);
         return;
