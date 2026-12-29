@@ -58,51 +58,77 @@ async function getAllSeriesBookStats(userId: string): Promise<Map<string, Series
   return new Map(rows.map((r) => [r.series, { books_read: r.books_read, score_sum: r.score_sum, score_count: r.score_count }]));
 }
 
-// Series that should never be added automatically, in any list.
-const IGNORED_SERIES = ["Westeros"];
+// Which series belong on each list, from the shared family tree:
+// - Series: every series the reader has read from, plus every series above
+//   one in the tree (Dune via Dune Trilogy) -- a parent's stats already
+//   include its sub-series' books.
+// - Main: top-level series only (nothing above it).
+// - Sub: the lowest level only (nothing under it).
+// A stand-alone series is top and bottom at once, so it's on all three.
+function belongsOn(listName: SeriesListName, series: string, hasParent: Set<string>, hasChildren: Set<string>): boolean {
+  if (listName === SERIES_LIST_NAMES[1]) return !hasParent.has(series);
+  if (listName === SERIES_LIST_NAMES[2]) return !hasChildren.has(series);
+  return true;
+}
 
-// Adds a row to this list for every series in the reader's own books that
-// isn't on it yet (new rows go at the bottom as Not Complete):
-// - Series and Main: top-level series only -- a series under a parent in
-//   the family tree is left out.
-// - Sub: the sub-series -- a series under a parent is IN (City Watch under
-//   Discworld), and a series that is itself a parent of others is left out,
-//   since those belong in Main.
-async function addMissingSeries(userId: string, listName: SeriesListName): Promise<void> {
-  const isSubList = listName === SERIES_LIST_NAMES[2];
-  await pool.query(
-    `insert into series_rankings (user_id, list_name, rank, series, status_flag)
-     select $4::uuid,
-            $1::text,
-            (select coalesce(max(rank), 0) from series_rankings where user_id = $4::uuid and list_name = $1::text)
-              + row_number() over (order by s.series),
-            s.series,
-            'Not Complete'
-     from (
-       select distinct series from books
-       where user_id = $4::uuid and series is not null and trim(series) <> ''
-     ) s
-     where not exists (
-             select 1 from series_rankings r
-             where r.user_id = $4::uuid and r.list_name = $1::text and r.series = s.series
-           )
-       and ($2::boolean or not exists (
-             select 1 from series p
-             where p.series = s.series
-               and coalesce(trim(p.parent_series), '') <> ''
-           ))
-       and s.series <> all($3::text[])
-       and ($2::boolean = false or not exists (
-             select 1 from series c where c.parent_series = s.series
-           ))`,
-    [listName, isSubList, IGNORED_SERIES, userId]
-  );
+// Brings one of the reader's lists in line with those rules on every load,
+// so a change to the tree (or a new series) moves series on and off by
+// itself: anything that now belongs is added at the bottom as Not Complete;
+// anything that no longer belongs comes off. Hidden rows follow the same
+// rules (and stay hidden while they belong).
+async function syncListMembership(userId: string, listName: SeriesListName): Promise<void> {
+  const [{ rows: links }, { rows: own }, { rows: onList }] = await Promise.all([
+    pool.query<{ series: string; parent: string }>(
+      `select series, parent_series as parent from series where coalesce(trim(parent_series), '') <> ''`
+    ),
+    pool.query<{ series: string }>(
+      `select distinct series from books where user_id = $1 and coalesce(trim(series), '') <> ''`,
+      [userId]
+    ),
+    pool.query<{ series: string }>(`select series from series_rankings where user_id = $1 and list_name = $2`, [userId, listName]),
+  ]);
+  const parentOf = new Map(links.map((l) => [l.series, l.parent]));
+  const hasParent = new Set(parentOf.keys());
+  const hasChildren = new Set(links.map((l) => l.parent));
+
+  const read = new Set<string>();
+  for (const { series } of own) {
+    let cur: string | undefined = series;
+    while (cur && !read.has(cur)) {
+      read.add(cur);
+      cur = parentOf.get(cur);
+    }
+  }
+  const belongs = [...read].filter((s) => belongsOn(listName, s, hasParent, hasChildren));
+  const current = new Set(onList.map((r) => r.series));
+  const toAdd = belongs.filter((s) => !current.has(s)).sort((a, b) => a.localeCompare(b));
+  const toRemove = [...current].filter((s) => !belongs.includes(s));
+  if (toAdd.length === 0 && toRemove.length === 0) return;
+
+  if (toRemove.length > 0) {
+    await pool.query(`delete from series_rankings where user_id = $1 and list_name = $2 and series = any($3::text[])`, [
+      userId,
+      listName,
+      toRemove,
+    ]);
+  }
+  if (toAdd.length > 0) {
+    await pool.query(
+      `insert into series_rankings (user_id, list_name, rank, series, status_flag)
+       select $1, $2,
+              (select coalesce(max(rank), 0) from series_rankings where user_id = $1 and list_name = $2) + n.ord,
+              n.series, 'Not Complete'
+       from unnest($3::text[]) with ordinality as n(series, ord)
+       where not exists (select 1 from series_rankings r where r.user_id = $1 and r.list_name = $2 and r.series = n.series)`,
+      [userId, listName, toAdd]
+    );
+  }
 }
 
 // "Books read" excludes in-progress reads, matching the convention already
 // used for library counts (app/library/page.tsx).
 export async function getSeriesRankingsData(userId: string, listName: SeriesListName): Promise<SeriesRankedRow[]> {
-  await addMissingSeries(userId, listName);
+  await syncListMembership(userId, listName);
   // Hidden rows always sit after the ranked ones, so the ranked rows stay
   // numbered 1..n (what reordering by position relies on): a series just
   // hidden drops to the bottom, one shown again or newly added lands last.
