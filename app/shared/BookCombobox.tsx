@@ -88,10 +88,23 @@ export function BookCombobox<T extends BookComboboxItem>({
     setActiveIndex(0);
   }
 
+  // Keeps the highlighted option visible while arrowing through the list --
+  // by scrolling the list box itself, never the page or pop-up around it
+  // (scrollIntoView scrolled every scrollable ancestor too, which yanked the
+  // whole Edit book form to this box whenever the results recalculated).
+  // Runs on keyboard moves only, not whenever the results change.
+  const listRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
+    const list = listRef.current;
     const active = results[activeIndex];
-    if (active) optionRefs.current.get(active.id)?.scrollIntoView({ block: "nearest" });
-  }, [activeIndex, results]);
+    const el = active ? optionRefs.current.get(active.id) : undefined;
+    if (!list || !el) return;
+    if (el.offsetTop < list.scrollTop) list.scrollTop = el.offsetTop;
+    else if (el.offsetTop + el.offsetHeight > list.scrollTop + list.clientHeight) {
+      list.scrollTop = el.offsetTop + el.offsetHeight - list.clientHeight;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately keyboard moves only
+  }, [activeIndex]);
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (e.key === "ArrowDown") {
@@ -127,8 +140,9 @@ export function BookCombobox<T extends BookComboboxItem>({
       />
       <div
         id="book-combobox-list"
+        ref={listRef}
         role="listbox"
-        className="mt-2 max-h-64 overflow-y-auto rounded-lg border border-gold"
+        className="relative mt-2 max-h-64 overflow-y-auto rounded-lg border border-gold"
       >
         {loading ? (
           <p className="p-3 text-sm text-ink-warm-faint">Loading...</p>

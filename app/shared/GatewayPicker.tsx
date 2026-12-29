@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BookCombobox, type BookComboboxItem } from "./BookCombobox";
 import { CoverThumb } from "./CoverThumb";
 import { fieldClass, modalLabelClass } from "./formControls";
@@ -71,6 +71,8 @@ export function GatewayPicker({
   }, []);
 
   const isEmpty = !value.gateway_book_id && !value.gateway_person && !value.gateway_source;
+  // Stable across renders, so the book search doesn't recalculate its results on every keystroke elsewhere.
+  const excludeIds = useMemo(() => (selfBookId != null ? [selfBookId] : undefined), [selfBookId]);
 
   function selectBook(item: BookComboboxItem) {
     setPickedBook({ title: item.title, author: item.author, cover_url: item.cover_url });
@@ -138,7 +140,7 @@ export function GatewayPicker({
             </button>
           </div>
         ) : (
-          <BookCombobox onSelect={selectBook} placeholder="Search your library..." excludeIds={selfBookId != null ? [selfBookId] : undefined} />
+          <BookCombobox onSelect={selectBook} placeholder="Search your library..." excludeIds={excludeIds} />
         ))}
 
       {mode === "person" && (
