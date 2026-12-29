@@ -31,7 +31,7 @@ function DietBars({ diet }: { diet: GenreDiet }) {
   );
 }
 
-export function GenreEraSection({ left, right }: { left: CompareScopeData; right: CompareScopeData }) {
+export function GenreEraSection({ left, right, people = false }: { left: CompareScopeData; right: CompareScopeData; people?: boolean }) {
   if (left.books.length === 0 || right.books.length === 0) {
     return <CompareSection title="Genre & era" notTracked={`Not tracked for ${left.books.length === 0 ? left.label : right.label} -- no real books in scope.`} />;
   }
@@ -46,7 +46,7 @@ export function GenreEraSection({ left, right }: { left: CompareScopeData; right
   const shift = computeGenreShift(leftDiet.slices, rightDiet.slices);
   const leftAvgYear = avgReleaseYear(left.books);
   const rightAvgYear = avgReleaseYear(right.books);
-  const verdict = computeGenreEraVerdict(shift, left.label, right.label, leftAvgYear, rightAvgYear);
+  const verdict = computeGenreEraVerdict(shift, left.label, right.label, leftAvgYear, rightAvgYear, people);
 
   const leftEra = computePublicationEra(left.books);
   const rightEra = computePublicationEra(right.books);

@@ -381,9 +381,9 @@ export function HeadToHead({ me, them, match }: { me: Side; them: Side; match: T
       />
       <PaceCompareSection left={left} right={right} dailyRows={me.data.dailyRows} rightDailyRows={them.data.dailyRows} rightBookLinks={false} />
       <TasteSection left={left} right={right} />
-      <GenreEraSection left={left} right={right} />
+      <GenreEraSection left={left} right={right} people />
       <FormatSection left={left} right={right} />
-      <AuthorsSection left={left} right={right} />
+      <AuthorsSection left={left} right={right} people />
     </>
   );
 }

@@ -148,8 +148,12 @@ export function computeGenreEraVerdict(
   leftLabel: string,
   rightLabel: string,
   leftAvgYear: number | null,
-  rightAvgYear: number | null
+  rightAvgYear: number | null,
+  // Two readers side by side (the Den's head-to-head), not one reader's
+  // two periods -- so "X is 52% of A's reading to 25% of B's", not "fell".
+  people = false
 ): string {
+  if (people) return peopleGenreEraVerdict(shift, leftLabel, rightLabel, leftAvgYear, rightAvgYear);
   const parts: string[] = [];
   if (shift.gained) parts.push(`${shift.gained.genre} grew from ${shift.gained.leftPercent.toFixed(0)}% to ${shift.gained.rightPercent.toFixed(0)}%`);
   if (shift.lost) parts.push(`${shift.lost.genre} fell from ${shift.lost.leftPercent.toFixed(0)}% to ${shift.lost.rightPercent.toFixed(0)}%`);
@@ -158,6 +162,35 @@ export function computeGenreEraVerdict(
   if (leftAvgYear != null && rightAvgYear != null && Math.abs(rightAvgYear - leftAvgYear) >= 3) {
     const direction = rightAvgYear > leftAvgYear ? "more modern" : "further into the backlist";
     return `${genreLine}; publication years also drifted ${direction}, averaging ${Math.round(leftAvgYear)} to ${Math.round(rightAvgYear)}.`;
+  }
+  return `${genreLine}.`;
+}
+
+function peopleGenreEraVerdict(
+  shift: { gained: GenreShift | null; lost: GenreShift | null },
+  leftLabel: string,
+  rightLabel: string,
+  leftAvgYear: number | null,
+  rightAvgYear: number | null
+): string {
+  const pct = (n: number) => `${n.toFixed(0)}%`;
+  const parts: string[] = [];
+  // "lost" = bigger share for the left reader, "gained" = for the right.
+  if (shift.lost) parts.push(`${shift.lost.genre} is ${pct(shift.lost.leftPercent)} of ${leftLabel}'s reading to ${pct(shift.lost.rightPercent)} of ${rightLabel}'s`);
+  if (shift.gained) {
+    const g = shift.gained;
+    parts.push(
+      parts.length > 0
+        ? `${g.genre} is ${pct(g.rightPercent)} of ${rightLabel}'s to ${pct(g.leftPercent)} of ${leftLabel}'s`
+        : `${g.genre} is ${pct(g.rightPercent)} of ${rightLabel}'s reading to ${pct(g.leftPercent)} of ${leftLabel}'s`
+    );
+  }
+  const genreLine = parts.length > 0 ? parts.join(", while ") : `${leftLabel} and ${rightLabel} read a very similar genre mix`;
+
+  if (leftAvgYear != null && rightAvgYear != null && Math.abs(rightAvgYear - leftAvgYear) >= 3) {
+    const newer = rightAvgYear > leftAvgYear ? rightLabel : leftLabel;
+    const [hi, lo] = rightAvgYear > leftAvgYear ? [rightAvgYear, leftAvgYear] : [leftAvgYear, rightAvgYear];
+    return `${genreLine}; ${newer} reads newer books, published ${Math.round(hi)} on average to ${Math.round(lo)}.`;
   }
   return `${genreLine}.`;
 }
@@ -183,7 +216,8 @@ export function computeAuthorsCrossover(
   leftTop: LeaderboardEntry[],
   rightTop: LeaderboardEntry[],
   leftLabel: string,
-  rightLabel: string
+  rightLabel: string,
+  people = false
 ): string {
   const leftFirst = leftTop[0]?.name ?? null;
   const rightFirst = rightTop[0]?.name ?? null;
@@ -193,10 +227,13 @@ export function computeAuthorsCrossover(
     const leftSecond = leftTop[1]?.name;
     const rightSecond = rightTop[1]?.name;
     if (leftSecond && rightSecond && leftSecond !== rightSecond) {
-      return `${leftFirst} topped both ${leftLabel} and ${rightLabel}; ${rightSecond} replaced ${leftSecond} at #2.`;
+      return people
+        ? `${leftFirst} is top for both ${leftLabel} and ${rightLabel}; at #2 it's ${leftSecond} for ${leftLabel}, ${rightSecond} for ${rightLabel}.`
+        : `${leftFirst} topped both ${leftLabel} and ${rightLabel}; ${rightSecond} replaced ${leftSecond} at #2.`;
     }
-    return `${leftFirst} topped both ${leftLabel} and ${rightLabel}.`;
+    return people ? `${leftFirst} is top for both ${leftLabel} and ${rightLabel}.` : `${leftFirst} topped both ${leftLabel} and ${rightLabel}.`;
   }
+  if (people) return `${leftLabel}'s top author is ${leftFirst}; ${rightLabel}'s is ${rightFirst}.`;
   return `${leftFirst} led ${leftLabel}; ${rightFirst} took over the top spot in ${rightLabel}.`;
 }
 

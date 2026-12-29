@@ -34,7 +34,7 @@ function TopAuthorsList({ label, entries, idMap }: { label: string; entries: Lea
   );
 }
 
-export function AuthorsSection({ left, right }: { left: CompareScopeData; right: CompareScopeData }) {
+export function AuthorsSection({ left, right, people = false }: { left: CompareScopeData; right: CompareScopeData; people?: boolean }) {
   if (left.books.length === 0 || right.books.length === 0) {
     return <CompareSection title="Authors" notTracked={`Not tracked for ${left.books.length === 0 ? left.label : right.label} -- no real books in scope.`} />;
   }
@@ -44,7 +44,7 @@ export function AuthorsSection({ left, right }: { left: CompareScopeData; right:
   const leftIdMap = buildAuthorIdMap(left.books);
   const rightIdMap = buildAuthorIdMap(right.books);
 
-  const verdict = computeAuthorsCrossover(leftBoard, rightBoard, left.label, right.label);
+  const verdict = computeAuthorsCrossover(leftBoard, rightBoard, left.label, right.label, people);
 
   return (
     <CompareSection title="Authors" verdict={verdict}>
