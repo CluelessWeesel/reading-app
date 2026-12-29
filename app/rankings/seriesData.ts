@@ -61,12 +61,13 @@ async function getAllSeriesBookStats(userId: string): Promise<Map<string, Series
 // Series that should never be added automatically, in any list.
 const IGNORED_SERIES = ["Westeros"];
 
-// Adds a row to this list for every series in the books table that has no
-// parent in the series table and isn't ranked yet. New rows go at the
-// bottom as Not Complete. Series with a parent are left for manual adding.
-// The Sub list also skips any series that is itself a parent of other
-// series, since those belong in Main only. Per user: only that reader's own
-// books' series are added, to their own list.
+// Adds a row to this list for every series in the reader's own books that
+// isn't on it yet (new rows go at the bottom as Not Complete):
+// - Series and Main: top-level series only -- a series under a parent in
+//   the family tree is left out.
+// - Sub: the sub-series -- a series under a parent is IN (City Watch under
+//   Discworld), and a series that is itself a parent of others is left out,
+//   since those belong in Main.
 async function addMissingSeries(userId: string, listName: SeriesListName): Promise<void> {
   const isSubList = listName === SERIES_LIST_NAMES[2];
   await pool.query(
@@ -85,11 +86,11 @@ async function addMissingSeries(userId: string, listName: SeriesListName): Promi
              select 1 from series_rankings r
              where r.user_id = $4::uuid and r.list_name = $1::text and r.series = s.series
            )
-       and not exists (
+       and ($2::boolean or not exists (
              select 1 from series p
              where p.series = s.series
                and coalesce(trim(p.parent_series), '') <> ''
-           )
+           ))
        and s.series <> all($3::text[])
        and ($2::boolean = false or not exists (
              select 1 from series c where c.parent_series = s.series
