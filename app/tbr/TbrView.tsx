@@ -416,7 +416,8 @@ export function TbrView({
           onMakeCalls={() => setMakeCallsOpen(true)}
         />}
 
-        <CurrentlyReadingPanel />
+        {/* Always the signed-in reader's own books, so never on someone else's shared page. */}
+        {!readOnly && <CurrentlyReadingPanel />}
 
         <div className="mb-2 flex gap-3">
           <button

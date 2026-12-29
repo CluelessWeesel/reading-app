@@ -434,7 +434,8 @@ export function LibraryView({
           </div>
         </header>
 
-        <CurrentlyReadingPanel />
+        {/* Always the signed-in reader's own books, so never on someone else's shared page. */}
+        {!readOnly && <CurrentlyReadingPanel />}
 
         <div className="surface-flat sticky top-0 z-10 -mx-4 mb-8 rounded-none px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-xl sm:py-4">
           <button
