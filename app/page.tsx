@@ -37,6 +37,9 @@ import { PredictionWatchWidget } from "./home/widgets/PredictionWatchWidget";
 import { RisersWidget, RISERS_SIZE } from "./home/widgets/RisersWidget";
 import { WinnersAndLosersWidget } from "./home/widgets/WinnersAndLosersWidget";
 import { SeriesInFlightWidget } from "./home/widgets/SeriesInFlightWidget";
+import { BestOfSeasonWidget } from "./home/widgets/BestOfSeasonWidget";
+import { NewVoicesWidget } from "./home/widgets/NewVoicesWidget";
+import { computeBestOfSeason, computeNewVoices } from "./home/seasonMath";
 import { ForecastWidget } from "./home/widgets/ForecastWidget";
 import { ThisWeekWidget } from "./home/widgets/ThisWeekWidget";
 import { OdometerBand } from "./home/widgets/OdometerBand";
@@ -549,6 +552,8 @@ export default async function HomePage() {
   // when there aren't 4 real winners (see computeWinnersAndLosers).
   const winnersAndLosers = computeWinnersAndLosers(books, authorIdMap, `${currentYear - 1}-12-31`, "avgPercentile");
   const seriesInFlight = computeSeriesInFlight(seriesRankingRows);
+  const bestOfSeason = computeBestOfSeason(books, today);
+  const newVoices = computeNewVoices(books, today);
   const forecast = computeForecast(rightNowBooks);
   const weekStart = addIsoDays(today, -6);
   const finishesThisWeek = books.filter((b) => b.date_finished != null && b.date_finished >= weekStart).length;
@@ -679,6 +684,8 @@ export default async function HomePage() {
               size: WinnersAndLosersWidget.size,
               node: <WinnersAndLosersWidget movers={winnersAndLosers} />,
             },
+            bestOfSeason && { key: "best-of-season", size: BestOfSeasonWidget.size, node: <BestOfSeasonWidget picks={bestOfSeason} /> },
+            newVoices && { key: "new-voices", size: NewVoicesWidget.size, node: <NewVoicesWidget newVoices={newVoices} /> },
             { key: "season-divider", divider: true },
             seriesInFlight && {
               key: "series-in-flight",
