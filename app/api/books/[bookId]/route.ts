@@ -296,6 +296,14 @@ export async function PATCH(
       );
     }
 
+    // book_rankings keeps its own copy of the score and title (taken when the
+    // book was placed) -- follow any change so the rankings never show stale ones.
+    await client.query(
+      `update book_rankings set score = $1, title = $2
+       where book_id = $3 and user_id = $4 and (score is distinct from $1 or title is distinct from $2)`,
+      [newScoreVal, title.trim(), bookIdNum, user.id]
+    );
+
     await resolveNarrators(client, user.id, bookIdNum, narratorVal);
 
     await client.query("COMMIT");
