@@ -627,7 +627,7 @@ export function TbrView({
         ) : layout === "list" ? (
           <ul className="surface-flat divide-y divide-gold rounded-xl">
             {filtered.map((entry) => (
-              <li key={entry.id} className="flex items-center gap-4 px-4 py-3">
+              <li key={entry.id} className="flex items-center gap-3 px-3 py-3 sm:gap-4 sm:px-4">
                 <Cover
                   id={entry.id}
                   title={entry.title}
@@ -638,7 +638,8 @@ export function TbrView({
                   initialClassName="text-xs"
                 />
                 <div className="min-w-0 flex-1">
-                  <h2 className={`${fraunces.className} truncate text-base font-semibold text-ink-warm`}>
+                  {/* Two lines on a phone so the whole title shows; one from sm up. */}
+                  <h2 className={`${fraunces.className} line-clamp-2 text-base font-semibold leading-snug text-ink-warm sm:truncate`}>
                     {entry.title}
                   </h2>
                   <p className="truncate text-xs text-ink-warm-muted">{entry.author ?? "Unknown author"}</p>
@@ -646,11 +647,16 @@ export function TbrView({
                     {entry.genre ?? "No genre"}
                     {entry.subgenre ? ` · ${entry.subgenre}` : ""}
                     {entry.owned_or_format ? ` · ${entry.owned_or_format}` : ""}
+                    {/* On a phone the Owned / library tags fold into this line. */}
+                    <span className="sm:hidden">
+                      {entry.owned != null ? ` · ${entry.owned ? "Owned" : "Unowned"}` : ""}
+                      {libraryLabel(entry) ? ` · ${libraryLabel(entry)}` : ""}
+                    </span>
                   </p>
                 </div>
                 {entry.owned != null && (
                   <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${
+                    className={`hidden shrink-0 rounded-full px-2 py-0.5 text-xs sm:inline ${
                       entry.owned ? "bg-accent/10 text-accent" : "text-ink-warm-faint"
                     }`}
                   >
@@ -658,13 +664,15 @@ export function TbrView({
                   </span>
                 )}
                 {libraryLabel(entry) && (
-                  <span className="shrink-0 rounded-full border border-gold-strong px-2 py-0.5 text-xs text-ink-warm-muted">
+                  <span className="hidden shrink-0 rounded-full border border-gold-strong px-2 py-0.5 text-xs text-ink-warm-muted sm:inline">
                     {libraryLabel(entry)}
                   </span>
                 )}
-                <div className="shrink-0 text-right text-xs text-ink-warm-faint">
+                <div className="hidden shrink-0 text-right text-xs text-ink-warm-faint sm:block">
                   {entry.word_count != null ? `${entry.word_count.toLocaleString()} words` : "--"}
                 </div>
+                {/* Stacked on a phone, in a row from sm up. */}
+                <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center sm:gap-4">
                 {readOnly ? null : entry.predicted_score == null ? (
                   <button
                     type="button"
@@ -702,6 +710,7 @@ export function TbrView({
                     </button>
                   </>
                 )}
+                </div>
               </li>
             ))}
           </ul>

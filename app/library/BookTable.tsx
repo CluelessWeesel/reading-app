@@ -2,7 +2,7 @@
 
 import { RecommendButton } from "../shared/RecommendButton";
 import { BookLink, OwnerLink, useReadOnly } from "../shared/ReadOnlyContext";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { Cover } from "../shared/Cover";
 import { fraunces } from "../shared/fonts";
 import { FORMAT_LABELS } from "../shared/formatLabels";
@@ -62,7 +62,8 @@ type Column = {
   key: ColumnKey;
   label: string;
   align?: "right";
-  // Truncatable text columns get a max width + a native title tooltip so a
+  // Truncatable text columns get a max width (from sm up; they wrap on a
+  // phone) + a native title tooltip so a
   // long value doesn't force the whole table to scroll wider; numeric
   // columns are short and fixed-width so they don't need one.
   maxWidthClass?: string;
@@ -100,35 +101,35 @@ const COLUMNS: Column[] = [
   {
     key: "title",
     label: "Title",
-    maxWidthClass: "max-w-[160px]",
+    maxWidthClass: "sm:max-w-[160px]",
     getValue: (b) => b.title,
     compare: (a, b) => titleSortKey(a.title).localeCompare(titleSortKey(b.title)),
   },
   {
     key: "author",
     label: "Author",
-    maxWidthClass: "max-w-[130px]",
+    maxWidthClass: "sm:max-w-[130px]",
     getValue: (b) => b.author ?? "--",
     compare: (a, b) => (a.author ?? "").localeCompare(b.author ?? ""),
   },
   {
     key: "series",
     label: "Series",
-    maxWidthClass: "max-w-[140px]",
+    maxWidthClass: "sm:max-w-[140px]",
     getValue: (b) => (b.series ? `${b.series}${b.series_number != null ? ` #${b.series_number}` : ""}` : "--"),
     compare: (a, b) => (a.series ?? "").localeCompare(b.series ?? ""),
   },
   {
     key: "genre",
     label: "Genre",
-    maxWidthClass: "max-w-[100px]",
+    maxWidthClass: "sm:max-w-[100px]",
     getValue: (b) => b.genre ?? "--",
     compare: (a, b) => (a.genre ?? "").localeCompare(b.genre ?? ""),
   },
   {
     key: "format_type",
     label: "Format",
-    maxWidthClass: "max-w-[90px]",
+    maxWidthClass: "sm:max-w-[90px]",
     getValue: (b) => (b.format_type ? FORMAT_LABELS[b.format_type] ?? b.format_type : "--"),
     compare: (a, b) => (a.format_type ?? "").localeCompare(b.format_type ?? ""),
   },
@@ -206,6 +207,26 @@ const COLUMNS: Column[] = [
 
 const ALL_COLUMN_KEYS = COLUMNS.map((c) => c.key);
 
+// Starting columns until the reader picks their own: a phone fits about
+// three; a laptop everything but the four pace columns at the end, which
+// ran off the side. Any of the rest can be switched on from Columns.
+const PHONE_COLUMNS: ColumnKey[] = ["title", "author", "genre"];
+const LAPTOP_COLUMNS: ColumnKey[] = ALL_COLUMN_KEYS.filter(
+  (k) => !["wordsPerPage", "readingDays", "pagesPerDay", "wordsPerDay"].includes(k)
+);
+
+// sm and up counts as a laptop here. The server can't know, so it renders
+// the phone set and the browser swaps in the real one on load.
+const WIDE_QUERY = "(min-width: 640px)";
+function subscribeWide(onChange: () => void) {
+  const mq = window.matchMedia(WIDE_QUERY);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+}
+function useIsWide(): boolean {
+  return useSyncExternalStore(subscribeWide, () => window.matchMedia(WIDE_QUERY).matches, () => false);
+}
+
 type SortState = { key: ColumnKey; direction: "asc" | "desc" } | null;
 
 export function BookTable({
@@ -218,9 +239,14 @@ export function BookTable({
   onEditRequest: (bookId: number) => void;
 }) {
   const readOnly = useReadOnly();
-  const [sort, setSort] = useState<SortState>(null);
-  const [visibleColumns, setVisibleColumns] = useState<Set<ColumnKey>>(
-    () => new Set(ALL_COLUMN_KEYS)
+  // Newest read first, same as the cards.
+  const [sort, setSort] = useState<SortState>({ key: "date_finished", direction: "desc" });
+  const isWide = useIsWide();
+  // null = still on the starting columns for this screen size.
+  const [chosenColumns, setChosenColumns] = useState<Set<ColumnKey> | null>(null);
+  const visibleColumns = useMemo(
+    () => chosenColumns ?? new Set(isWide ? LAPTOP_COLUMNS : PHONE_COLUMNS),
+    [chosenColumns, isWide]
   );
 
   const enriched = useMemo(() => books.map(enrich), [books]);
@@ -229,14 +255,16 @@ export function BookTable({
     if (!sort) return enriched;
     const column = COLUMNS.find((c) => c.key === sort.key);
     if (!column) return enriched;
-    const sorted = [...enriched].sort(column.compare);
-    return sort.direction === "asc" ? sorted : sorted.reverse();
+    // Blanks ("--") stay at the bottom in both directions.
+    const blank = enriched.filter((b) => column.getValue(b) === "--");
+    const sorted = enriched.filter((b) => column.getValue(b) !== "--").sort(column.compare);
+    return [...(sort.direction === "asc" ? sorted : sorted.reverse()), ...blank];
   }, [enriched, sort]);
 
   const shownColumns = COLUMNS.filter((c) => visibleColumns.has(c.key));
 
   // Tri-state: click an unsorted column -> ascending, click again -> descending,
-  // click a third time -> cancel (back to the unsorted/title order).
+  // click a third time -> cancel (back to the library's own order).
   function handleHeaderClick(key: ColumnKey) {
     setSort((prev) => {
       if (!prev || prev.key !== key) return { key, direction: "asc" };
@@ -246,16 +274,14 @@ export function BookTable({
   }
 
   function toggleColumn(key: ColumnKey) {
-    setVisibleColumns((prev) => {
-      const next = new Set(prev);
-      if (next.has(key)) {
-        if (next.size === 1) return prev; // always keep at least one column
-        next.delete(key);
-      } else {
-        next.add(key);
-      }
-      return next;
-    });
+    const next = new Set(visibleColumns);
+    if (next.has(key)) {
+      if (next.size === 1) return; // always keep at least one column
+      next.delete(key);
+    } else {
+      next.add(key);
+    }
+    setChosenColumns(next);
   }
 
   return (
@@ -286,9 +312,6 @@ export function BookTable({
               <th scope="col" className="px-2 py-1.5">
                 <span className="sr-only">Cover</span>
               </th>
-              <th scope="col" className="px-2 py-1.5">
-                <span className="sr-only">Edit</span>
-              </th>
               {shownColumns.map((col) => {
                 const active = sort?.key === col.key;
                 return (
@@ -310,6 +333,11 @@ export function BookTable({
                   </th>
                 );
               })}
+              {!readOnly && (
+                <th scope="col" className="w-px px-2 py-1.5">
+                  <span className="sr-only">Edit</span>
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -326,20 +354,6 @@ export function BookTable({
                     initialClassName="text-xs"
                   />
                 </td>
-                <td className="px-2 py-1.5">
-                  {!readOnly && (
-                    <span className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => onEditRequest(book.book_id)}
-                        className="whitespace-nowrap text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
-                      >
-                        Edit
-                      </button>
-                      <RecommendButton bookId={book.book_id} title={book.title} hasScore={book.score != null} variant="icon" />
-                    </span>
-                  )}
-                </td>
                 {shownColumns.map((col) => {
                   const value = col.getValue(book);
                   return (
@@ -347,7 +361,8 @@ export function BookTable({
                       key={col.key}
                       title={col.maxWidthClass ? value : undefined}
                       className={`px-2 py-1.5 text-ink-warm ${
-                        col.maxWidthClass ? `${col.maxWidthClass} truncate` : "whitespace-nowrap"
+                        // Wraps on a phone so the whole name shows; one truncated line from sm up.
+                        col.maxWidthClass ? `${col.maxWidthClass} min-w-[6rem] sm:min-w-0 sm:truncate` : "whitespace-nowrap"
                       } ${col.align === "right" ? "text-right tabular-nums" : "text-left"} ${
                         sort?.key === col.key ? "bg-accent/10 font-medium" : ""
                       } ${col.key === "title" ? `${fraunces.className} font-semibold` : ""}`}
@@ -366,6 +381,20 @@ export function BookTable({
                     </td>
                   );
                 })}
+                {!readOnly && (
+                  <td className="w-px px-2 py-1.5">
+                    <span className="flex items-center justify-end gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onEditRequest(book.book_id)}
+                        className="whitespace-nowrap text-xs text-ink-warm-faint underline decoration-dotted underline-offset-4 hover:text-ink-warm"
+                      >
+                        Edit
+                      </button>
+                      <RecommendButton bookId={book.book_id} title={book.title} hasScore={book.score != null} variant="icon" />
+                    </span>
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>
