@@ -458,7 +458,7 @@ export default async function HomePage() {
     promptAnswersCount: 0,
   }));
 
-  const onThisDay = computeOnThisDay(books, today);
+  const onThisDay = computeOnThisDay(books, today, currentYear);
   const anniversaries = computeAnniversaries(books, today);
 
   const booksFinishedSince = lastFiveStar ? await getBooksFinishedSince(userId, lastFiveStar.date_finished) : 0;

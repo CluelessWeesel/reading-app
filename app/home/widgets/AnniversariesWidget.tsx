@@ -13,9 +13,9 @@ const ICON = (
   </svg>
 );
 
-// Distinct from On This Day (which is about *finishing* a book on this
-// calendar date in a past year) -- this is about *starting* one, so the
-// two don't just duplicate the same underlying event from two labels.
+// Exact dates only (see computeAnniversaries): a book started or finished
+// on yesterday's, today's or tomorrow's date some whole years ago -- unlike
+// On This Day, which looks a few days either side.
 export function AnniversariesWidget({ anniversaries }: { anniversaries: Anniversary[] | null }) {
   if (!anniversaries || anniversaries.length === 0) return null;
 
@@ -23,12 +23,12 @@ export function AnniversariesWidget({ anniversaries }: { anniversaries: Annivers
     <WidgetCard title="Anniversaries" accent="purple" icon={ICON} compact>
       <ul className="space-y-1">
         {anniversaries.slice(0, 3).map((a) => (
-          <li key={a.bookId} className="truncate text-xs text-ink-warm-faint">
-            Started{" "}
+          <li key={`${a.bookId}-${a.kind}`} className="truncate text-xs text-ink-warm-faint">
+            {a.kind === "started" ? "Started" : "Finished"}{" "}
             <Link href={`/books/${a.bookId}`} className="text-ink-warm hover:underline">
               {a.title}
             </Link>{" "}
-            {a.yearsAgo} year{a.yearsAgo === 1 ? "" : "s"} ago {a.when}
+            {a.yearsAgo} year{a.yearsAgo === 1 ? "" : "s"} ago {a.daysAway === 0 ? "today" : a.daysAway === -1 ? "yesterday" : "tomorrow"}
           </li>
         ))}
       </ul>
