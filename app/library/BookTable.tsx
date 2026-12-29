@@ -228,6 +228,7 @@ function useIsWide(): boolean {
 }
 
 type SortState = { key: ColumnKey; direction: "asc" | "desc" } | null;
+const DEFAULT_ORDER = { key: "date_finished", direction: "desc" } as const;
 
 export function BookTable({
   books,
@@ -239,8 +240,9 @@ export function BookTable({
   onEditRequest: (bookId: number) => void;
 }) {
   const readOnly = useReadOnly();
-  // Newest read first, same as the cards.
-  const [sort, setSort] = useState<SortState>({ key: "date_finished", direction: "desc" });
+  // null = the table's own order: newest read first, same as the cards,
+  // without marking Finished as a chosen sort.
+  const [sort, setSort] = useState<SortState>(null);
   const isWide = useIsWide();
   // null = still on the starting columns for this screen size.
   const [chosenColumns, setChosenColumns] = useState<Set<ColumnKey> | null>(null);
@@ -252,13 +254,13 @@ export function BookTable({
   const enriched = useMemo(() => books.map(enrich), [books]);
 
   const rows = useMemo(() => {
-    if (!sort) return enriched;
-    const column = COLUMNS.find((c) => c.key === sort.key);
+    const { key, direction } = sort ?? DEFAULT_ORDER;
+    const column = COLUMNS.find((c) => c.key === key);
     if (!column) return enriched;
     // Blanks ("--") stay at the bottom in both directions.
     const blank = enriched.filter((b) => column.getValue(b) === "--");
     const sorted = enriched.filter((b) => column.getValue(b) !== "--").sort(column.compare);
-    return [...(sort.direction === "asc" ? sorted : sorted.reverse()), ...blank];
+    return [...(direction === "asc" ? sorted : sorted.reverse()), ...blank];
   }, [enriched, sort]);
 
   const shownColumns = COLUMNS.filter((c) => visibleColumns.has(c.key));
