@@ -15,6 +15,8 @@ export type TierBook = {
   cover_url: string | null;
   score: number | null;
   position: number;
+  // In Holding for good -- doesn't count toward the board's size.
+  not_for_tiering: boolean;
 };
 
 export type TierBoardData = Record<TierId, TierBook[]>;

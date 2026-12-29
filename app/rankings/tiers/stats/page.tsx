@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 async function getPlacedBooks(userId: string): Promise<TierStatBook[]> {
   const { rows } = await pool.query<TierStatBook>(
-    `select b.book_id, b.title, b.cover_url, bt.tier, to_char(bt.placed_at, 'YYYY-MM-DD"T"HH24:MI:SS') as placed_at,
+    `select b.book_id, b.title, b.cover_url, bt.tier, bt.not_for_tiering, to_char(bt.placed_at, 'YYYY-MM-DD"T"HH24:MI:SS') as placed_at,
             b.author, b.author_id::int as author_id, b.series, b.genre, b.format_type,
             b.year_released, b.year_read, b.page_count, b.word_count::float8 as word_count,
             b.avg_pages_per_day::float8 as avg_pages_per_day, b.score::float8 as score,

@@ -67,6 +67,24 @@ export function TierBoard({
     [capacities, board]
   );
 
+  // Holding only: a book you'll never tier stays visible here but stops
+  // counting toward the board's size, so it doesn't hold a slot open.
+  async function setNotForTiering(bookId: number, value: boolean) {
+    setError(null);
+    const flip = (v: boolean) =>
+      setBoard((prev) => ({ ...prev, holding: prev.holding.map((b) => (b.book_id === bookId ? { ...b, not_for_tiering: v } : b)) }));
+    flip(value);
+    const res = await fetch("/api/tier-board/not-for-tiering", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ book_id: bookId, not_for_tiering: value }),
+    }).catch(() => null);
+    if (!res?.ok) {
+      flip(!value);
+      setError("Couldn't save that.");
+    }
+  }
+
   function capacityInfo(tier: Exclude<TierId, "holding">) {
     const capacity = tierCapacities[tier];
     const count = board[tier].length;
@@ -114,7 +132,8 @@ export function TierBoard({
           next[tier] = ids
             .map((id: number, i: number) => {
               const known = lookup.get(id);
-              return known ? { ...known, position: i } : null;
+              // Placed into a tier = being tiered after all (the server clears it too).
+              return known ? { ...known, position: i, not_for_tiering: known.not_for_tiering && tier === "holding" } : null;
             })
             .filter((b: TierBook | null): b is TierBook => b !== null);
         }
@@ -247,7 +266,12 @@ export function TierBoard({
                   {info.full ? " full" : ""}
                 </p>
               )}
-              {!isPlaceable && <p className="text-xs text-ink-warm-faint">{books.length} · uncapped</p>}
+              {!isPlaceable && (
+                <p className="text-xs text-ink-warm-faint">
+                  {books.length} · uncapped
+                  {books.some((b) => b.not_for_tiering) ? ` · ${books.filter((b) => b.not_for_tiering).length} not tiering` : ""}
+                </p>
+              )}
             </div>
 
             <div
@@ -267,9 +291,25 @@ export function TierBoard({
                   onPointerDown={readOnly ? undefined : (e) => handlePointerDown(e, book.book_id, tier, book.title, book.cover_url)}
                   onMouseEnter={() => setHoveredBook(book)}
                   onMouseLeave={() => setHoveredBook((prev) => (prev?.book_id === book.book_id ? null : prev))}
-                  className="touch-none select-none"
+                  className="flex touch-none select-none flex-col items-center gap-1"
                 >
-                  <CoverThumb title={book.title} coverUrl={book.cover_url} className="aspect-[2/3] w-12 shadow-sm sm:w-14" />
+                  <CoverThumb
+                    title={book.title}
+                    coverUrl={book.cover_url}
+                    className={`aspect-[2/3] w-12 shadow-sm sm:w-14 ${book.not_for_tiering ? "opacity-40 grayscale" : ""}`}
+                  />
+                  {tier === "holding" && !readOnly && (
+                    <button
+                      type="button"
+                      // Its own control, not the start of a drag.
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={() => setNotForTiering(book.book_id, !book.not_for_tiering)}
+                      title={book.not_for_tiering ? "Not counted toward the board -- click to tier it after all" : "Never going to tier this one"}
+                      className="text-[10px] text-ink-warm-faint underline decoration-dotted underline-offset-2 hover:text-ink-warm"
+                    >
+                      {book.not_for_tiering ? "Not tiering" : "Don't tier"}
+                    </button>
+                  )}
                 </div>
               ))}
             </div>

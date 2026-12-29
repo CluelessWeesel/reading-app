@@ -19,16 +19,19 @@ export function capacitiesFromSettings(settings: Record<string, string>): Capaci
 // Capacity is a share of the total number of books on the board, not a
 // fixed count. That is what makes the board scale as the library grows.
 //
-// Rounded up so every tier carries a little permanent headroom instead of
-// sitting at exactly 100 percent between whole slot boundaries.
+// Normal rounding (a tier gets the extra slot once it's at least halfway
+// to it). Rounding every tier up gave up to one spare slot per tier, which
+// piled up into far more open room than books waiting; computeCapacities
+// below still guarantees at least one slot per book.
 export function capacityFor(percent: number, totalPlacedBooks: number): number {
-  return Math.ceil((percent / 100) * totalPlacedBooks);
+  return Math.round((percent / 100) * totalPlacedBooks);
 }
 
-// Every book on the board, Holding included. FillFlow.tsx uses this for
-// its progress bar.
+// Every book on the board, Holding included -- except ones marked not for
+// tiering, which sit in Holding without counting toward the board's size.
+// FillFlow.tsx uses this for its progress bar.
 export function totalPlacedFromBoard(board: TierBoardData): number {
-  return ALL_TIERS.reduce((sum, tier) => sum + board[tier].length, 0);
+  return ALL_TIERS.reduce((sum, tier) => sum + board[tier].filter((b) => !b.not_for_tiering).length, 0);
 }
 
 // Now also counts Holding. Before, Holding books were left out, so a full
@@ -46,7 +49,9 @@ export function totalJudgedFromBoard(board: TierBoardData): number {
 export function computeCapacities(capacities: Capacities, total: number): Record<PlaceableTier, number> {
   const raw = PLACEABLE_TIERS.map((tier) => {
     const exact = (capacities[tier] / 100) * total;
-    return { tier, remainder: exact - Math.floor(exact), rounded: capacityFor(capacities[tier], total) };
+    const rounded = capacityFor(capacities[tier], total);
+    // How close it came to one more slot (rounded down ones only matter).
+    return { tier, remainder: exact - Math.floor(exact), rounded };
   });
 
   const result = {} as Record<PlaceableTier, number>;

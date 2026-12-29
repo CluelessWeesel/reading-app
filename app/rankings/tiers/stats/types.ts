@@ -8,6 +8,7 @@ export type TierStatBook = {
   title: string;
   cover_url: string | null;
   tier: TierId;
+  not_for_tiering: boolean;
   placed_at: string; // ISO timestamp -- first entry onto the board, see tierMovesMath.ts note
   author: string | null;
   author_id: number | null;

@@ -46,7 +46,7 @@ async function getSettings(client: PoolClient, userId: string): Promise<{ fillCo
 // when a capacity check is actually needed.
 async function getTotalPlaced(client: PoolClient, userId: string): Promise<number> {
   const { rows } = await client.query<{ n: number }>(
-    `select count(*)::int as n from book_tiers where user_id = $1`,
+    `select count(*)::int as n from book_tiers where user_id = $1 and not not_for_tiering`,
     [userId]
   );
   return rows[0].n;
@@ -65,7 +65,9 @@ async function upsertOrder(client: PoolClient, userId: string, tier: TierId, ord
   await client.query(
     `insert into book_tiers (user_id, book_id, tier, position)
      select $4::uuid, * from unnest($1::int[], $2::text[], $3::int[])
-     on conflict (book_id) do update set tier = excluded.tier, position = excluded.position
+     on conflict (book_id) do update set tier = excluded.tier, position = excluded.position,
+       -- Placing a book into a tier means it's being tiered after all.
+       not_for_tiering = book_tiers.not_for_tiering and excluded.tier = 'holding'
      where book_tiers.user_id = excluded.user_id`,
     [orderedBookIds, tiers, positions, userId]
   );

@@ -13,12 +13,13 @@ type BoardRow = {
   author_id: number | null;
   cover_url: string | null;
   score: number | null;
+  not_for_tiering: boolean;
 };
 
 async function getBoard(userId: string): Promise<TierBoardData> {
   const { rows } = await pool.query<BoardRow>(
     `select bt.book_id, bt.tier, bt.position, b.title, b.author, b.author_id::int as author_id,
-            b.cover_url, b.score::float8 as score
+            b.cover_url, b.score::float8 as score, bt.not_for_tiering
      from book_tiers bt
      join books b on b.book_id = bt.book_id
      where bt.user_id = $1
@@ -35,6 +36,7 @@ async function getBoard(userId: string): Promise<TierBoardData> {
       cover_url: r.cover_url,
       score: r.score,
       position: r.position,
+      not_for_tiering: r.not_for_tiering,
     });
   }
   return board;

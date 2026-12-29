@@ -17,11 +17,12 @@ export function computeBoardAtGlance(books: TierStatBook[], capacities: Capaciti
   const countByTier = new Map<string, number>();
   for (const b of books) countByTier.set(b.tier, (countByTier.get(b.tier) ?? 0) + 1);
   const holdingCount = countByTier.get("holding") ?? 0;
-  // Capacities scale off the judged (non-Holding) total, not the raw
-  // placed count -- Holding backlog size shouldn't inflate S-F capacity.
-  const totalJudged = totalPlaced - holdingCount;
+  // Exactly the board's own total (tierMath's totalPlacedFromBoard): every
+  // book on it, Holding included, minus any marked not for tiering -- so
+  // "full" here always matches the board.
+  const boardTotal = books.filter((b) => !b.not_for_tiering).length;
 
-  const tierCapacities = computeCapacities(capacities, totalJudged);
+  const tierCapacities = computeCapacities(capacities, boardTotal);
   const tiers: TierFullness[] = PLACEABLE_TIERS.map((tier) => {
     const count = countByTier.get(tier) ?? 0;
     const capacity = tierCapacities[tier];

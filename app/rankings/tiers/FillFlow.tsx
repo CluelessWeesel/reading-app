@@ -87,6 +87,7 @@ export function FillFlow({
           cover_url: current.cover_url,
           score: current.score,
           position: 0,
+          not_for_tiering: false,
         });
 
         const next: TierBoardData = { ...prev };
