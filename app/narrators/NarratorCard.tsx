@@ -6,15 +6,17 @@ import type { NarratorSummary } from "./types";
 // Reuses AuthorPhoto directly -- it's already generic over name/photoUrl,
 // no author-specific logic in it worth duplicating.
 export function NarratorCard({ narrator }: { narrator: NarratorSummary }) {
-  // Two lines so nothing gets cut off at laptop widths: the book count on
-  // its own, then pages and average score.
-  const books = `${narrator.booksCount} book${narrator.booksCount === 1 ? "" : "s"}`;
+  // Each stat is its own no-wrap item, so on a narrow card (the 8-across
+  // grid) whole stats wrap onto the next line instead of being cut off.
+  // 10k+ page counts are shortened ("12.3k pages") to keep lines short.
+  const pages = narrator.totalPages;
   const vitals = [
-    narrator.totalPages > 0 ? `${narrator.totalPages.toLocaleString()} pages` : null,
+    `${narrator.booksCount} book${narrator.booksCount === 1 ? "" : "s"}`,
+    pages > 0
+      ? `${pages >= 10000 ? `${(pages / 1000).toFixed(1).replace(/\.0$/, "")}k` : pages.toLocaleString()} pages`
+      : null,
     narrator.avgScore != null ? `${narrator.avgScore.toFixed(2)} avg` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  ].filter((x): x is string => x != null);
 
   return (
     <Link
@@ -32,10 +34,13 @@ export function NarratorCard({ narrator }: { narrator: NarratorSummary }) {
           {narrator.name}
         </p>
       </div>
-      <div className="w-full min-w-0 text-xs text-ink-warm-faint">
-        <p>{books}</p>
-        {vitals && <p className="truncate">{vitals}</p>}
-      </div>
+      <p className="flex min-h-8 w-full min-w-0 flex-wrap content-start justify-center gap-x-2 text-xs leading-4 text-ink-warm-faint">
+        {vitals.map((stat) => (
+          <span key={stat} className="whitespace-nowrap">
+            {stat}
+          </span>
+        ))}
+      </p>
     </Link>
   );
 }

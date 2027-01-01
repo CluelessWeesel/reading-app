@@ -4,15 +4,17 @@ import { AuthorPhoto } from "./AuthorPhoto";
 import type { AuthorSummary } from "./types";
 
 export function AuthorCard({ author }: { author: AuthorSummary }) {
-  // Two lines so nothing gets cut off at laptop widths: the book count on
-  // its own, then pages and average score.
-  const books = `${author.booksCount} book${author.booksCount === 1 ? "" : "s"}`;
+  // Each stat is its own no-wrap item, so on a narrow card (the 8-across
+  // grid) whole stats wrap onto the next line instead of being cut off.
+  // 10k+ page counts are shortened ("12.3k pages") to keep lines short.
+  const pages = author.totalPages;
   const vitals = [
-    author.totalPages > 0 ? `${author.totalPages.toLocaleString()} pages` : null,
+    `${author.booksCount} book${author.booksCount === 1 ? "" : "s"}`,
+    pages > 0
+      ? `${pages >= 10000 ? `${(pages / 1000).toFixed(1).replace(/\.0$/, "")}k` : pages.toLocaleString()} pages`
+      : null,
     author.avgScore != null ? `${author.avgScore.toFixed(2)} avg` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  ].filter((x): x is string => x != null);
 
   return (
     <Link
@@ -29,10 +31,13 @@ export function AuthorCard({ author }: { author: AuthorSummary }) {
       <div className="flex h-12 w-full min-w-0 flex-col items-center justify-start gap-0.5">
         <p className={`${fraunces.className} line-clamp-2 w-full text-sm font-semibold leading-snug text-ink-warm`}>{author.name}</p>
       </div>
-      <div className="w-full min-w-0 text-xs text-ink-warm-faint">
-        <p>{books}</p>
-        {vitals && <p className="truncate">{vitals}</p>}
-      </div>
+      <p className="flex min-h-8 w-full min-w-0 flex-wrap content-start justify-center gap-x-2 text-xs leading-4 text-ink-warm-faint">
+        {vitals.map((stat) => (
+          <span key={stat} className="whitespace-nowrap">
+            {stat}
+          </span>
+        ))}
+      </p>
     </Link>
   );
 }
