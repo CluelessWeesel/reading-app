@@ -6,9 +6,10 @@ import type { NarratorSummary } from "./types";
 // Reuses AuthorPhoto directly -- it's already generic over name/photoUrl,
 // no author-specific logic in it worth duplicating.
 export function NarratorCard({ narrator }: { narrator: NarratorSummary }) {
-  // Each stat is its own no-wrap item, so on a narrow card (the 8-across
-  // grid) whole stats wrap onto the next line instead of being cut off.
-  // 10k+ page counts are shortened ("12.3k pages") to keep lines short.
+  // One stat per line (books, pages, avg) so every card is symmetrical
+  // and nothing gets cut off on the narrow 8-across grid; min-h-12 keeps
+  // cards with fewer stats the same height. 10k+ page counts are shortened
+  // ("12.3k pages") so a line never runs wider than the card.
   const pages = narrator.totalPages;
   const vitals = [
     `${narrator.booksCount} book${narrator.booksCount === 1 ? "" : "s"}`,
@@ -34,7 +35,7 @@ export function NarratorCard({ narrator }: { narrator: NarratorSummary }) {
           {narrator.name}
         </p>
       </div>
-      <p className="flex min-h-8 w-full min-w-0 flex-wrap content-start justify-center gap-x-2 text-xs leading-4 text-ink-warm-faint">
+      <p className="flex min-h-12 w-full min-w-0 flex-col items-center text-xs leading-4 text-ink-warm-faint">
         {vitals.map((stat) => (
           <span key={stat} className="whitespace-nowrap">
             {stat}

@@ -4,9 +4,10 @@ import { AuthorPhoto } from "./AuthorPhoto";
 import type { AuthorSummary } from "./types";
 
 export function AuthorCard({ author }: { author: AuthorSummary }) {
-  // Each stat is its own no-wrap item, so on a narrow card (the 8-across
-  // grid) whole stats wrap onto the next line instead of being cut off.
-  // 10k+ page counts are shortened ("12.3k pages") to keep lines short.
+  // One stat per line (books, pages, avg) so every card is symmetrical
+  // and nothing gets cut off on the narrow 8-across grid; min-h-12 keeps
+  // cards with fewer stats the same height. 10k+ page counts are shortened
+  // ("12.3k pages") so a line never runs wider than the card.
   const pages = author.totalPages;
   const vitals = [
     `${author.booksCount} book${author.booksCount === 1 ? "" : "s"}`,
@@ -31,7 +32,7 @@ export function AuthorCard({ author }: { author: AuthorSummary }) {
       <div className="flex h-12 w-full min-w-0 flex-col items-center justify-start gap-0.5">
         <p className={`${fraunces.className} line-clamp-2 w-full text-sm font-semibold leading-snug text-ink-warm`}>{author.name}</p>
       </div>
-      <p className="flex min-h-8 w-full min-w-0 flex-wrap content-start justify-center gap-x-2 text-xs leading-4 text-ink-warm-faint">
+      <p className="flex min-h-12 w-full min-w-0 flex-col items-center text-xs leading-4 text-ink-warm-faint">
         {vitals.map((stat) => (
           <span key={stat} className="whitespace-nowrap">
             {stat}
